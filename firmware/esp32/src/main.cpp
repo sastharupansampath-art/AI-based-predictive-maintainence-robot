@@ -16,6 +16,12 @@ unsigned lastCommand=0;
 char line[160];
 size_t used=0;
 bool overflow=false;
+uint32_t expectedSeq=0;
+bool synced=false;
+bool present(uint8_t address){
+  Wire.beginTransmission(address);
+  return Wire.endTransmission()==0;
+}
 
 void IRAM_ATTR edge(void *p){ ticks[(uintptr_t)p]++; }
 void disableMotors(){ for(int pin:outputs) digitalWrite(pin,LOW); }
@@ -36,7 +42,7 @@ float distance(){
   return us ? us*.0001715f : NAN;
 }
 void vibration(float &rms,float &peak){
-  if(!haveImu) return;
+  if(!haveImu || !present(0x68)) return;
   float samples[24],mean=0;
   for(float &v:samples){
     sensors_event_t a,g,t;
@@ -59,10 +65,15 @@ void sample(JsonDocument &reply){
   vibration(rms,peak);
   JsonArray values=reply["values"].to<JsonArray>();
   values.add(rms); values.add(peak);
-  values.add(haveIr?ir.readObjectTempC()+tempOffset:NAN);
-  values.add(havePower?power.getCurrent_mA()*.001f*currentScale:NAN);
-  values.add(havePower?power.getBusVoltage_V()*voltageScale:NAN);
-  values.add(distance());
+  float temp=haveIr && present(0x5A)?ir.readObjectTempC()+tempOffset:NAN;
+  if(temp < -70 || temp > 380) temp=NAN;
+  values.add(temp);
+  const bool electrical=havePower && present(0x40);
+  values.add(electrical?power.getCurrent_mA()*.001f*currentScale:NAN);
+  values.add(electrical?power.getBusVoltage_V()*voltageScale:NAN);
+  float clearance=distance();
+  values.add(clearance);
+  reply["missing"]=(!isfinite(rms)?1:0)|(!isfinite(temp)?2:0)|(!electrical?4:0)|(!isfinite(clearance)?8:0);
   reply["ms"]=millis()-start;
   JsonArray counts=reply["ticks"].to<JsonArray>();
   for(int j=0;j<4;j++) counts.add((uint32_t)ticks[j]);
@@ -79,7 +90,12 @@ void process(){
   if(deserializeJson(d,line)||d.size()!=3||!d["v"].is<int>()||d["v"].as<int>()!=1||!d["seq"].is<uint32_t>())return;
   const char *cmd=d["cmd"]|"";
   if(strcmp(cmd,"STOP") && strcmp(cmd,"SAMPLE"))return;
+  const uint32_t seq=d["seq"].as<uint32_t>();
+  if(!strcmp(cmd,"SAMPLE") && (!synced || seq!=expectedSeq))return;
+  synced=true;
+  expectedSeq=seq+1;
   lastCommand=millis();
+  reply["reset"]=(int)esp_reset_reason();
   reply["v"]=1;reply["seq"]=d["seq"].as<uint32_t>();
   if(!strcmp(cmd,"SAMPLE"))sample(reply);
   char buf[480];
@@ -104,7 +120,7 @@ void setup(){
   havePower=power.begin();
 }
 void loop(){
-  if(millis()-lastCommand>=timeoutMs)disableMotors();
+  if(millis()-lastCommand>=timeoutMs){disableMotors(); synced=false;}
   if(Serial.available()){
     char c=Serial.read();
     if(c=='\n'){
