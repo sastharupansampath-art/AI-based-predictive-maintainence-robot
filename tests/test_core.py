@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
+
+from pm_robot.adapters.simulation import Rover, sample
 from pm_robot.adapters.sql import Store
-from pm_robot.adapters.simulation import sample, Rover
 
 
 def test_order(tmp_path):

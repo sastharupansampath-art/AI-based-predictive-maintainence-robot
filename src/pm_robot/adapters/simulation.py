@@ -1,5 +1,7 @@
 import math
+
 import numpy as np
+
 from pm_robot.domain.contracts import packet
 
 

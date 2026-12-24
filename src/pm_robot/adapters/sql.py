@@ -1,6 +1,8 @@
-import sqlite3, json
-from contextlib import contextmanager, closing
-from pm_robot import now, MODE
+import json
+import sqlite3
+from contextlib import closing, contextmanager
+
+from pm_robot import MODE, now
 from pm_robot.domain.contracts import validate
 
 

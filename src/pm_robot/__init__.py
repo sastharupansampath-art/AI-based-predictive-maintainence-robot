@@ -1,6 +1,7 @@
 import os
+from datetime import UTC, datetime
 from pathlib import Path
-from datetime import datetime, UTC
+
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]

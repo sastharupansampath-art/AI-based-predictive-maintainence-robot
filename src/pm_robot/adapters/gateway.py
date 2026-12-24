@@ -1,0 +1,102 @@
+import threading
+import time
+from collections import deque
+
+import numpy as np
+
+from pm_robot import CFG, MODE
+from pm_robot.domain.contracts import command, validate
+
+from .mqtt import Bus
+from .simulation import Rover, sample
+
+
+class Gateway:
+    def __init__(self, device=None):
+        if MODE == "hardware" and device is None:
+            raise RuntimeError("device required")
+        self.device = device
+        self.status = "idle"
+        self.active = None
+        self.seen = deque(maxlen=256)
+        self.stop = threading.Event()
+        self.bus = Bus("gateway", ["commands/+"], self.receive)
+
+    def receive(self, topic, d):
+        validate(d, command)
+        i = d["inspection_id"]
+        if topic != "commands/" + d["action"]:
+            return
+        if d["action"] == "stop":
+            if self.active == i:
+                self.stop.set()
+        elif (
+            not self.active
+            and i not in self.seen
+            and (MODE == "simulation" or d["scenario"] == "normal")
+        ):
+            self.active = i
+            self.seen.append(i)
+            self.stop.clear()
+            threading.Thread(
+                target=self.run, args=(i, d["scenario"]), daemon=True
+            ).start()
+
+    def run(self, i, fault):
+        result = "failed"
+        try:
+            self.status = "moving"
+            rover = Rover()
+            rng = np.random.default_rng()
+            distance = 1.0
+            if self.device:
+                distance = self.device.approach(self.stop, fault)
+            else:
+                for _ in range(10):
+                    if self.stop.wait(0.1) or not self.bus.client.is_connected():
+                        return
+                    distance = 0.2 if fault == "obstacle" else 1 - rover.x
+                    rover.step(0.4, 0.4, 0.1, distance)
+                    if distance < 0.35:
+                        break
+                rover.step(0, 0, 0, distance)
+            if distance < 0.35:
+                result = "blocked"
+                return
+            self.status = "sampling"
+            if fault == "offline":
+                self.stop.wait(18)
+                return
+            start = time.monotonic()
+            for n in range(CFG["samples"]):
+                if self.stop.wait(max(0, start + n / CFG["hz"] - time.monotonic())):
+                    result = "stopped"
+                    return
+                p = (
+                    self.device.read(i, n, fault)
+                    if self.device
+                    else sample(i, n, fault, rng, distance)
+                )
+                if (
+                    p["measurements"].get("obstacle_distance", {}).get("value", 0)
+                    is None
+                    or p["measurements"]["obstacle_distance"]["value"] < 0.35
+                ):
+                    result = "blocked"
+                    return
+                if not self.bus.send("telemetry", p):
+                    return
+            result = "completed"
+        finally:
+            self.status = "idle"
+            self.active = None
+            self.bus.send("results/inspection", dict(inspection_id=i, status=result))
+            self.bus.state("idle")
+
+    def serve(self):
+        self.bus.start()
+        while True:
+            if not self.bus.client.is_connected():
+                self.stop.set()
+            self.bus.state(self.status)
+            time.sleep(0.5)

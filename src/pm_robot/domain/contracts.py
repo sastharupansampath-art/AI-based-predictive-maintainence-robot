@@ -1,10 +1,20 @@
-import json, math
-from datetime import datetime, UTC
+import json
+import math
+from datetime import UTC, datetime
 from uuid import uuid4
-from jsonschema import Draft202012Validator, FormatChecker
-from pm_robot import ROOT, IDENT, now, CFG
 
-FIELDS = "vibration_rms vibration_peak temperature motor_current motor_voltage obstacle_distance".split()
+from jsonschema import Draft202012Validator, FormatChecker
+
+from pm_robot import CFG, IDENT, ROOT, now
+
+FIELDS = [
+    "vibration_rms",
+    "vibration_peak",
+    "temperature",
+    "motor_current",
+    "motor_voltage",
+    "obstacle_distance",
+]
 
 
 def validator(name):
