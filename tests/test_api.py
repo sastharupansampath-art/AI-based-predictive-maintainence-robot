@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from apps.api import create_app
+from pm_robot import now
 from pm_robot.adapters.simulation import sample
 from pm_robot.adapters.sql import Store
 from pm_robot.application.service import Service
@@ -17,7 +18,7 @@ def client(monkeypatch, tmp_path):
     s.bus = SimpleNamespace(
         client=SimpleNamespace(is_connected=lambda: True), send=lambda *args: True
     )
-    s.receive("state", dict(status="idle", mode="simulation"))
+    s.receive("state", dict(status="idle", mode="simulation", time=now()))
     return create_app(s).test_client()
 
 

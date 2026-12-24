@@ -1,5 +1,8 @@
+import logging
+import sqlite3
 import threading
 import time
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from pm_robot import CFG, IDENT, MODE, now
@@ -24,8 +27,13 @@ class Service:
     def health(self):
         return dict(
             mode=MODE,
+            delivered=getattr(self.bus, "delivered", 0),
+            errors=getattr(self.bus, "errors", 0),
+            reconnects=max(0, getattr(self.bus, "connections", 1) - 1),
             broker=self.bus.client.is_connected(),
-            robot=self.state if time.monotonic() - self.last < 4 else "offline",
+            robot=self.state
+            if self.bus.client.is_connected() and time.monotonic() - self.last < 4
+            else "offline",
             active=self.active,
         )
 
@@ -65,6 +73,12 @@ class Service:
     def receive(self, topic, d):
         with self.lock:
             if topic == "state":
+                if d.get("status") != "offline":
+                    age = (
+                        datetime.now(UTC) - datetime.fromisoformat(d["time"])
+                    ).total_seconds()
+                    if not -2 <= age < 4:
+                        raise ValueError("stale state")
                 if d.get("mode") == MODE and d.get("status") in (
                     "idle",
                     "moving",
@@ -73,7 +87,11 @@ class Service:
                     "blocked",
                 ):
                     self.state = d["status"]
-                    self.last = time.monotonic()
+                    self.last = time.monotonic() - (
+                        age if self.state != "offline" else 0
+                    )
+                else:
+                    raise ValueError("bad state")
             elif topic == "telemetry":
                 a = self.db.save(d, self.engine)
                 self.deadline = time.monotonic() + 4
@@ -91,10 +109,17 @@ class Service:
                 ):
                     status = "incomplete"
                 self.finish(status)
+            else:
+                raise ValueError("unexpected result")
 
     def watchdog(self):
         while True:
             time.sleep(0.25)
-            with self.lock:
-                if self.active and time.monotonic() > self.deadline:
-                    self.request("normal", "stop", "timeout")
+            try:
+                with self.lock:
+                    if self.active and self.health()["robot"] == "offline":
+                        self.request("normal", "stop", "disconnected")
+                    elif self.active and time.monotonic() > self.deadline:
+                        self.request("normal", "stop", "timeout")
+            except sqlite3.Error:
+                logging.error('{"event":"watchdog_storage_retry"}')

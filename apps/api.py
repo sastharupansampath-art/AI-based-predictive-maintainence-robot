@@ -27,7 +27,10 @@ def create_app(service=None):
     if service is None:
         service = Service(Store(os.getenv("PM_DB", "robot.db")))
         service.bus = Bus(
-            "api", ["telemetry", "state", "results/inspection"], service.receive
+            "api",
+            ["telemetry", "state", "results/inspection"],
+            service.receive,
+            service.db.reject,
         )
         service.bus.start()
         threading.Thread(target=service.watchdog, daemon=True).start()

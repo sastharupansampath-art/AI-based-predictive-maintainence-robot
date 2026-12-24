@@ -10,7 +10,8 @@ PREFIX = "pm/v1/lab/rover/"
 
 
 class Bus:
-    def __init__(self, user, topics, handler):
+    def __init__(self, user, topics, handler, reject=None):
+        self.connections = self.errors = self.delivered = 0
         self.client = c = mqtt.Client(
             mqtt.CallbackAPIVersion.VERSION2, protocol=mqtt.MQTTv5
         )
@@ -28,22 +29,40 @@ class Bus:
             if code.is_failure:
                 logging.error("broker rejected connection")
             else:
+                self.connections += 1
                 client.subscribe([(PREFIX + t, CFG["qos"]) for t in topics])
 
         def message(client, userdata, msg):
             try:
                 topic = msg.topic.removeprefix(PREFIX)
                 if msg.retain and topic != "state":
-                    return
+                    raise ValueError("retained operation")
                 data = json.loads(msg.payload)
                 if not isinstance(data, dict):
                     raise ValueError
                 handler(topic, data)
+                self.delivered += int(topic == "telemetry")
             except Exception as e:
+                self.errors += 1
+                if reject:
+                    try:
+                        reject(
+                            topic if topic in topics else "unknown", type(e).__name__
+                        )
+                    except Exception:
+                        logging.error('{"event":"dead_letter_unavailable"}')
                 logging.warning(
                     json.dumps(dict(event="message_rejected", error=type(e).__name__))
                 )
 
+        def published(client, userdata, mid, code, props):
+            if code.is_failure:
+                self.errors += 1
+                logging.error(
+                    json.dumps(dict(event="publish_rejected", code=code.value))
+                )
+
+        c.on_publish = published
         c.on_connect = connected
         c.on_message = message
 

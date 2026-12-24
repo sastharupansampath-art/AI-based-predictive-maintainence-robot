@@ -19,3 +19,7 @@ Under pm/v1/lab/rover/, commands/inspection and commands/stop carry inspection_c
 ## ESP32 USB
 
 115200 baud 8N1. Send compact JSON bytes, an asterisk, four uppercase hexadecimal CRC-16/CCITT-FALSE digits over the JSON only, and LF. The host limits replies to 512 bytes. Requests must fit 159 bytes before LF. Use the frame and decode functions in src/pm_robot/adapters/serial_device.py. Requests contain v (1), seq (unsigned integer) and cmd (STOP or SAMPLE). The device echoes v and seq. SAMPLE adds ms, ticks in pin order and values ordered as RMS, peak, temperature, current, voltage and distance. Null represents missing data. Malformed frames are discarded. The gateway applies a 400 ms read timeout and fails the inspection on a broken response.
+
+## Processing and recovery
+
+Heartbeats arrive every 500 ms. An offline will or four seconds without fresh state disables starts and aborts ongoing work. MQTT 5 QoS 1 defaults to broker acknowledgement and Paho transport retries with 1–8 second reconnect delay. Transport acknowledgement does not guarantee a database commit. The worker returns after processing or recording a rejection, avoiding poison-message loops. The API stores rejection time, route and exception class in rejected without copying untrusted payloads. If storage fails it logs a dead_letter_unavailable event. Inspect this table locally and correct the producer. Never replay motion commands. A failed publish, incomplete sequence or missing result requires a new inspection. No unbounded retries or offline historical replay.
