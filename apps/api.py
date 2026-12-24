@@ -9,7 +9,7 @@ from flask import Flask, Response, render_template, request
 from jsonschema import ValidationError
 from waitress import serve
 
-from pm_robot import IDENT, ROOT
+from pm_robot import IDENT, MODE, ROOT
 from pm_robot.adapters.mqtt import Bus
 from pm_robot.adapters.sql import Store
 from pm_robot.application.service import Service
@@ -118,9 +118,11 @@ def create_app(service=None):
 
     @app.post("/api/telemetry")
     def ingest():
+        if MODE == "hardware":
+            return {"error": "hardware uses MQTT only"}, 403
         try:
             return service.receive("telemetry", request.get_json())
-        except (ValueError, ValidationError, sqlite3.IntegrityError):
+        except (ValueError, ValidationError, sqlite3.IntegrityError, OverflowError):
             return {"error": "invalid or duplicate"}, 422
 
     @app.get("/api/live")

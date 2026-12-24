@@ -30,6 +30,8 @@ command = validator("inspection_command")
 
 def validate(d, kind=telemetry):
     kind.validate(d)
+    if kind is telemetry and d["sequence_number"] >= CFG["samples"]:
+        raise ValueError("sequence outside inspection")
     age = (
         datetime.now(UTC) - datetime.fromisoformat(d["event_time_utc"])
     ).total_seconds()

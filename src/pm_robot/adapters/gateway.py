@@ -1,3 +1,4 @@
+import logging
 import threading
 import time
 from collections import deque
@@ -87,6 +88,8 @@ class Gateway:
                 if not self.bus.send("telemetry", p):
                     return
             result = "completed"
+        except Exception as exc:
+            logging.error("inspection failed %s", type(exc).__name__)
         finally:
             self.status = "idle"
             self.active = None
