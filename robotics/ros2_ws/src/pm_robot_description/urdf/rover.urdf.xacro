@@ -1,0 +1,42 @@
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="rover">
+  <xacro:arg name="controllers" default="controllers.yaml"/>
+  <link name="base_link">
+    <inertial><mass value="4"/><inertia ixx=".027" iyy=".057" izz=".076" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><box size=".4 .26 .1"/></geometry><material name="teal"><color rgba=".03 .45 .42 1"/></material></visual>
+    <collision><geometry><box size=".4 .26 .1"/></geometry></collision>
+  </link>
+  <xacro:macro name="wheel" params="id x y">
+    <link name="${id}">
+      <inertial><mass value=".25"/><inertia ixx=".0003" iyy=".00053" izz=".0003" ixy="0" ixz="0" iyz="0"/></inertial>
+      <visual><origin rpy="1.570796 0 0"/><geometry><cylinder radius=".065" length=".045"/></geometry></visual>
+      <collision><origin rpy="1.570796 0 0"/><geometry><cylinder radius=".065" length=".045"/></geometry></collision>
+    </link>
+    <joint name="${id}_joint" type="continuous">
+      <parent link="base_link"/><child link="${id}"/><axis xyz="0 1 0"/><origin xyz="${x} ${y} -.04"/>
+    </joint>
+  </xacro:macro>
+  <xacro:wheel id="fl" x=".135" y=".16"/><xacro:wheel id="fr" x=".135" y="-.16"/>
+  <xacro:wheel id="rl" x="-.135" y=".16"/><xacro:wheel id="rr" x="-.135" y="-.16"/>
+  <xacro:macro name="actuator" params="id">
+    <joint name="${id}_joint">
+      <command_interface name="velocity"/>
+      <state_interface name="position"/><state_interface name="velocity"/>
+    </joint>
+  </xacro:macro>
+  <ros2_control name="GazeboSimSystem" type="system">
+    <hardware><plugin>gz_ros2_control/GazeboSimSystem</plugin></hardware>
+    <xacro:actuator id="fl"/><xacro:actuator id="fr"/><xacro:actuator id="rl"/><xacro:actuator id="rr"/>
+  </ros2_control>
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>$(arg controllers)</parameters>
+    </plugin>
+  </gazebo>
+  <gazebo reference="base_link">
+    <sensor name="front" type="gpu_lidar">
+      <pose>.21 0 .04 0 0 0</pose><topic>/scan</topic><update_rate>15</update_rate><always_on>true</always_on>
+      <lidar><scan><horizontal><samples>31</samples><resolution>1</resolution><min_angle>-.26</min_angle><max_angle>.26</max_angle></horizontal></scan>
+      <range><min>.03</min><max>6</max><resolution>.01</resolution></range></lidar>
+    </sensor>
+  </gazebo>
+</robot>

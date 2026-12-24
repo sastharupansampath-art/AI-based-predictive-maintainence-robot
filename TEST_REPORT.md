@@ -2,3 +2,4 @@
 Core 2 tests passed after fixing wrong-mode fixture to use valid hardware enum.
 9 pytest tests passed including API role checks and assessment scenarios.
 Mosquitto integration passed all eight scripts/e2e.py scenarios. Chromium passed start, stop and six routes.
+Ubuntu 24.04 ROS Jazzy Colcon built seven packages. Imported the generated InspectionState. Gazebo runtime pending.

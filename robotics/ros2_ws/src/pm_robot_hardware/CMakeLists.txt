@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.8)
+project(pm_robot_hardware)
+find_package(ament_cmake REQUIRED)
+install(PROGRAMS scripts/hardware.py DESTINATION lib/${PROJECT_NAME})
+ament_package()

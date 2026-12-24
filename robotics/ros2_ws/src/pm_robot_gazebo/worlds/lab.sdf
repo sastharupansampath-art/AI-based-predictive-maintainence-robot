@@ -1,0 +1,14 @@
+<sdf version="1.9"><world name="lab">
+<plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+<plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+<plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+<plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors"><render_engine>ogre2</render_engine></plugin>
+<light name="sun" type="directional"><direction>0 0 -1</direction></light>
+<model name="floor"><static>true</static><pose>0 0 -.05 0 0 0</pose><link name="body"><collision name="solid"><geometry><box><size>6 5 .1</size></box></geometry></collision><visual name="display"><geometry><box><size>6 5 .1</size></box></geometry></visual></link></model>
+<model name="motor_station"><static>true</static><pose>1.25 0 .3 0 0 0</pose><link name="body"><collision name="solid"><geometry><box><size>.3 .7 .6</size></box></geometry></collision><visual name="display"><geometry><box><size>.3 .7 .6</size></box></geometry></visual></link></model>
+<model name="north"><static>true</static><pose>0 2.5 .5 0 0 0</pose><link name="body"><collision name="solid"><geometry><box><size>6 .1 1</size></box></geometry></collision><visual name="display"><geometry><box><size>6 .1 1</size></box></geometry></visual></link></model>
+<model name="south"><static>true</static><pose>0 -2.5 .5 0 0 0</pose><link name="body"><collision name="solid"><geometry><box><size>6 .1 1</size></box></geometry></collision><visual name="display"><geometry><box><size>6 .1 1</size></box></geometry></visual></link></model>
+<model name="east"><static>true</static><pose>3 0 .5 0 0 0</pose><link name="body"><collision name="solid"><geometry><box><size>.1 5 1</size></box></geometry></collision><visual name="display"><geometry><box><size>.1 5 1</size></box></geometry></visual></link></model>
+<model name="west"><static>true</static><pose>-3 0 .5 0 0 0</pose><link name="body"><collision name="solid"><geometry><box><size>.1 5 1</size></box></geometry></collision><visual name="display"><geometry><box><size>.1 5 1</size></box></geometry></visual></link></model>
+<model name="crate"><static>true</static><pose>0 1 .25 0 0 0</pose><link name="body"><collision name="solid"><geometry><box><size>.5 .5 .5</size></box></geometry></collision><visual name="display"><geometry><box><size>.5 .5 .5</size></box></geometry></visual></link></model>
+</world></sdf>
