@@ -31,3 +31,4 @@ scripts/check_acl.py confirmed MQTT reason 135 (Not authorized) when the API use
 - M0 baseline 13 passed on Linux.
 - M1 17 passed including live PostgreSQL, SQLite migration and recovery, bearer revocation, rate limit and role tests.
 - M2 18 tests passed. Real Mosquitto restart interrupted the active run, then 100 messages completed.
+- M3 20 passed including ingestion, provenance and digest checks. Repeated synthetic benchmark and trained a standalone artifact.

@@ -12,3 +12,4 @@ The December 31 decision still needs an extended soak and a Windows 11 checkout 
 - M0 Audit the existing simulation candidate
 - M1 Add session security, v1 endpoints and transactional PostgreSQL support
 - M2 Track dead letters and disconnects, abort stale inspections
+- M3 Separate training and scoring with verified artifacts and quality metadata

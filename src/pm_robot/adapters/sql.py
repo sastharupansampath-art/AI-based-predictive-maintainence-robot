@@ -177,7 +177,7 @@ class Store:
                     json.dumps(a),
                 ),
             )
-            if a["state"] != "NORMAL" and (
+            if a["state"] not in ("NORMAL", "HEALTHY") and (
                 not prev or json.loads(prev["assessment"])["state"] != a["state"]
             ):
                 db.execute(

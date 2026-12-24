@@ -149,7 +149,7 @@ canvas {
 .UNKNOWN {
   color: #986100;
 }
-.NORMAL {
+.NORMAL, .HEALTHY {
   color: #007665;
 }
 footer {

@@ -43,7 +43,7 @@ def test_auth(client):
         ("overheating", "ALARM"),
         ("load", "ALARM"),
         ("vibration", "ALARM"),
-        ("normal", "NORMAL"),
+        ("normal", "HEALTHY"),
     ],
 )
 def test_data(client, scenario, state):
@@ -59,7 +59,7 @@ def test_data(client, scenario, state):
     p = sample(i, 0, scenario, np.random.default_rng(42))
     assert post("telemetry", p).json["state"] == state
     assert post("telemetry", p).status_code == 422
-    if state != "NORMAL":
+    if state != "HEALTHY":
         assert post("alerts/" + p["message_id"] + "/ack", {}).json["acknowledged"]
     assert post("stop", {}).status_code == 202
 
