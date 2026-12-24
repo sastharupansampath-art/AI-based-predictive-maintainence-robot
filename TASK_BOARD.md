@@ -11,3 +11,7 @@
 - [ ] In January, identify Pi and motor/driver ratings, verify power, grounding and independent emergency stop. Check the serial protocol against a disconnected ESP32 and validate sensor calibration.
 - [ ] Before powered tests, implement and validate the selected driver enable logic, physical interlocks, encoder direction and motor cutoff on loss of serial communication.
 - [ ] Collect labelled motor data under multiple loads. Establish acceptable error rates and replace the synthetic baseline before real maintenance decisions.
+
+## Engineering follow-up
+
+- [x] M0 Audit the existing simulation candidate

@@ -25,3 +25,7 @@ scripts/check_acl.py confirmed MQTT reason 135 (Not authorized) when the API use
 - Python 3.12.14 on Linux, 13 Pytest tests passed. Ruff and pip check passed. Includes drivetrain interface consistency, v1 quality, order and duplicate handling, role restrictions, persistence, assessment and serial integrity.
 - Demo supervisor tested using an editable installation. Six consecutive simulated inspections completed in 66.6 seconds with 600 total telemetry records. This short run does not establish multi-hour reliability.
 - Windows 11, the GitHub-hosted PR workflow, real electrical sensing and motor movement were not verified. No industrial certification or accuracy claim.
+
+## Engineering follow-up
+
+- M0 baseline 13 passed on Linux.
