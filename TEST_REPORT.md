@@ -34,3 +34,4 @@ scripts/check_acl.py confirmed MQTT reason 135 (Not authorized) when the API use
 - M3 20 passed including ingestion, provenance and digest checks. Repeated synthetic benchmark and trained a standalone artifact.
 - M4 21 pytest checks, seven Colcon builds. Jazzy interlock held at 0.0288 m and reset. TF resolved odom to all wheels and front_laser. Real Gazebo run normal 100, injected obstacle blocked, overheating 100. Final simulated x 0.381 m, range 0.509 m.
 - M5 ESP32 Arduino build passed, flash 312665 bytes and RAM 22612 bytes. Pseudo-terminal unplug exposed termios failure, now normalized. 22 tests passed. Physical hardware NOT VERIFIED.
+- M6 22 tests and Chromium six-view mobile-width verification passed. 26 DOM changes measured at 215 ms p95.

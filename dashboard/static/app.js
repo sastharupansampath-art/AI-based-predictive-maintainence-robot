@@ -16,7 +16,7 @@ function node(tag, text, cls = "") {
 }
 async function api(path, body) {
   const response = await fetch(
-    "/api/" + path,
+    "/api/v1/" + path,
     body
       ? {
           method: "POST",
@@ -53,14 +53,31 @@ async function action(path, body = {}) {
 el("start").onclick = () =>
   action("inspections", { scenario: el("scenario").value });
 el("stop").onclick = () => action("stop");
-function latest(d) {
+function latest(d, h) {
+  const fresh =
+    h.active === d.inspection_id &&
+    h.broker &&
+    h.robot === "sampling" &&
+    Date.now() - Date.parse(d.event_time_utc) < 4000;
+  const aInfo = d.assessment;
+  el("provenance").textContent = [
+    fresh ? "Live" : "Historical",
+    aInfo.model,
+    aInfo.baseline || "legacy",
+    aInfo.quality == null
+      ? "Quality unavailable"
+      : Math.round(aInfo.quality * 100) + "% valid",
+  ].join(" · ");
+
   const a = d.assessment;
-  el("condition").textContent = a.state + " · Last assessment";
+  el("condition").textContent =
+    (a.state === "WATCH" ? "WATCH · Warning" : a.state) +
+    (fresh ? " · Current" : " · Last assessment");
   el("condition").className = a.state;
   el("stamp").textContent = d.source_mode + " · " + date(d.event_time_utc);
   el("stamp").dataset.utc = d.event_time_utc;
   el("reason").textContent =
-    a.reasons.join(" · ") || "Within synthetic baseline";
+    a.reasons.join(" · ") || "Within configured baseline";
   el("values").replaceChildren(
     ...Object.entries(fields).map(([key, [name, unit]]) => {
       const box = node("article", name),
@@ -130,11 +147,35 @@ function plot(rows) {
 }
 async function historyPlot() {
   const id = el("range").value;
-  plot(
-    (await api("history?limit=1000&id=" + encodeURIComponent(id))).reverse(),
+  const data = await api(
+    "history?limit=" + (id ? 1000 : 150) + "&id=" + encodeURIComponent(id),
   );
+  if (id !== el("range").value) return;
+  el("assessments").replaceChildren(
+    ...data
+      .slice(0, 100)
+      .map((d) =>
+        node(
+          "div",
+          [
+            date(d.event_time_utc),
+            d.source_mode,
+            d.assessment.state,
+            d.assessment.model,
+            ...d.assessment.reasons,
+          ].join(" · "),
+          "entry",
+        ),
+      ),
+  );
+  if (!data.length)
+    el("assessments").textContent = "No assessments for this selection";
+  plot(data.reverse());
 }
-el("range").onchange = historyPlot;
+const reportError = (e) => {
+  el("health").textContent = e.message || "Refresh failed";
+};
+el("range").onchange = () => historyPlot().catch(reportError);
 async function refresh() {
   const [jobs, alerts] = await Promise.all([api("inspections"), api("alerts")]);
   const range = el("range"),
@@ -160,7 +201,7 @@ async function refresh() {
         "row entry",
       );
       const a = node("a", "Download JSON");
-      a.href = "/api/reports/" + j.inspection_id;
+      a.href = "/api/v1/reports/" + j.inspection_id;
       a.download = j.inspection_id + ".json";
       line.append(a);
       return line;
@@ -189,29 +230,39 @@ async function refresh() {
 }
 async function connect() {
   await refresh();
-  const stream = new EventSource("/api/live");
+  const stream = new EventSource("/api/v1/live");
   let active;
   stream.onerror = () => {
-    el("health").textContent = "Reconnecting…";
+    el("health").textContent = "Disconnected · Reconnecting…";
+    el("provenance").textContent = "Historical · Connection lost";
+    el("condition").textContent = "UNKNOWN · Signal unavailable";
     el("start").disabled = true;
   };
   stream.onmessage = (e) => {
     const { health: h, latest: rows } = JSON.parse(e.data);
     el("mode").textContent = h.mode.toUpperCase();
     el("health").textContent =
-      (h.broker ? "MQTT online" : "MQTT disconnected") + " · Rover " + h.robot;
+      (h.broker ? "MQTT online" : "MQTT disconnected") +
+      " · Rover " +
+      (h.robot === "emergency_stopped"
+        ? "EMERGENCY STOPPED"
+        : h.robot === "offline"
+          ? "disconnected"
+          : "connected · " + h.robot);
+    el("health").className =
+      h.robot === "emergency_stopped" || h.robot === "offline" ? "ALARM" : "";
     el("scenario").disabled = h.mode === "hardware" || !!h.active;
     el("start").disabled = !!h.active || !h.broker || h.robot !== "idle";
     el("stop").disabled = !h.active;
     el("job").textContent = h.active
       ? "Inspecting · " + h.active.slice(0, 8)
       : "No active inspection";
-    if (rows.length) latest(rows[0]);
-    if (active !== h.active) refresh();
+    if (rows.length) latest(rows[0], h);
+    if (active !== h.active) refresh().catch(reportError);
     active = h.active;
   };
   setInterval(() => {
-    if (active) refresh();
+    if (active) refresh().catch(reportError);
   }, 1000);
 }
 connect().catch((e) => (el("health").textContent = e.message));

@@ -63,3 +63,7 @@ python scripts/soak.py --seconds 7200
 - [Status](PROJECT_STATUS.md) · [Board](TASK_BOARD.md) · [Tests](TEST_REPORT.md) · [Performance](PERFORMANCE_REPORT.md)
 
 The model flags unusual windows against a synthetic baseline. It cannot establish fault cause, remaining life or safe operating limits.
+
+### Dashboard data freshness
+
+The dashboard uses /api/v1. The original routes still accept the same login. New readings show HEALTHY where older reports show NORMAL. Motor condition shows model version, source, valid-signal percentage and reading time. Live requires the current inspection ID, a connected sampling robot and an event younger than four seconds. A disconnected stream shows UNKNOWN. History lists the latest 100 assessments in the selected series. Emergency stopped requires a ROS reset, not a new start request.

@@ -13,6 +13,8 @@ with sync_playwright() as p:
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto("http://127.0.0.1:8080")
     page.wait_for_selector("#values article")
+    assert "valid" in page.locator("#provenance").inner_text()
+    page.set_viewport_size({"width": 390, "height": 820})
     page.locator("#start").click()
     page.wait_for_selector("#stop:enabled")
     page.locator("#stop").click()
@@ -20,6 +22,7 @@ with sync_playwright() as p:
     for link in page.locator("nav a").all():
         link.click()
         assert page.locator("section:visible").count()
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     assert not errors, errors
     print("Browser start, stop and six views passed")
     browser.close()
