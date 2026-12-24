@@ -45,3 +45,7 @@ scripts/check_acl.py confirmed MQTT reason 135 (Not authorized) when the API use
 - An online SQLite snapshot and a restore to a fresh file passed integrity and foreign-key checks with 22 matching inspection records. Do not infer PostgreSQL disaster recovery from this SQLite test.
 - Windows, Raspberry Pi, actual wiring, battery, driver, encoder direction, physical emergency stop and real motor data remain NOT VERIFIED.
 - M8 clean install and isolated Compose checks documented above. Physical hardware NOT VERIFIED.
+
+### Extended simulation acceptance
+
+The two-hour run finished in 7,205.63 seconds. All 652 progress records matched the expected cumulative delivery count and reported zero failed inspections, MQTT errors or reconnects. A separate read-only SQLite check found 65,200 distinct message IDs, exactly 100 sequence numbers from 0 to 99 per inspection, 163 completed runs per scenario and no rejected rows. SQLite integrity_check returned ok and foreign_key_check returned no rows. API and simulator error logs were empty during acquisition. See PERFORMANCE_REPORT.md for resource measurements. Physical hardware remains NOT VERIFIED.

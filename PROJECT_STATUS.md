@@ -5,7 +5,7 @@ GitHub main 7c29a61 contained only the title in README.md. No architecture confl
 
 Development contains the working inspection path through the functional simulator and a separately exercised Gazebo gateway. The dashboard, MQTT recovery, SQLite history and synthetic assessment work together. The ESP32 target compiles and is deliberately restricted to stationary sensing. Use README.md for launch instructions and TEST_REPORT.md for observed results.
 
-The December 31 decision still needs an extended soak and a Windows 11 checkout check. Physical integration remains gated on parts, instrumentation and safety validation. The project has no validated diagnosis, remaining-life estimate or autonomous physical motion. The February 10 demo should show the simulated inspection, alarm, obstacle stop and recovery first.
+The two-hour simulation soak passed. A clean Windows 11 checkout check and hosted CI verification remain open. Physical integration remains gated on parts, instrumentation and safety validation. The project has no validated diagnosis, remaining-life estimate or autonomous physical motion. The February 10 demo should show the simulated inspection, alarm, obstacle stop and recovery first.
 
 ## Engineering follow-up
 
@@ -20,3 +20,7 @@ The December 31 decision still needs an extended soak and a Windows 11 checkout 
 
 The optional PostgreSQL repository, local Docker stack and Linux installer were exercised. The software stop is independent of human safety hardware. New firmware requires matching host sequencing. Do not flash or enable motors without the bench checklist. See TEST_REPORT.md for the current evidence and limitations.
 - M8 Add tested Linux and Docker installs, backup tooling and platform runbooks
+
+## Simulation acceptance
+
+The two-hour reliability test completed 652 inspections and stored all 65,200 readings. The simulation candidate passed the local software checks in TEST_REPORT.md. Windows, hosted CI for this revision, site TLS deployment, Raspberry Pi and physical equipment remain unverified. Keep traction disabled.

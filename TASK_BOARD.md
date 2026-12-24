@@ -7,7 +7,7 @@
 
 ## Open validation
 
-- [ ] Before release, run the two-hour soak on a persistent machine and inspect database growth, logs and resource use. Smoke-test a clean Windows 11 installation. Confirm PR CI execution.
+- [ ] Smoke-test a clean Windows 11 installation. Confirm PR CI execution.
 - [ ] In January, identify Pi and motor/driver ratings, verify power, grounding and independent emergency stop. Check the serial protocol against a disconnected ESP32 and validate sensor calibration.
 - [ ] Before powered tests, implement and validate the selected driver enable logic, physical interlocks, encoder direction and motor cutoff on loss of serial communication.
 - [ ] Collect labelled motor data under multiple loads. Establish acceptable error rates and replace the synthetic baseline before real maintenance decisions.
@@ -23,3 +23,4 @@
 - [x] M6 Surface live status, historical assessments, quality and provenance
 - [x] M7 Instrument sustained load, shutdown and recovery checks
 - [x] M8 Add tested Linux and Docker installs, backup tooling and platform runbooks
+- [x] Two-hour SQLite simulation soak, message accounting, resource review and database integrity checks
