@@ -17,3 +17,6 @@ The December 31 decision still needs an extended soak and a Windows 11 checkout 
 - M5 Enforce serial sequencing, diagnostics and timeout resynchronization
 - M6 Surface live status, historical assessments, quality and provenance
 - M7 Instrument sustained load, shutdown and recovery checks
+
+The optional PostgreSQL repository, local Docker stack and Linux installer were exercised. The software stop is independent of human safety hardware. New firmware requires matching host sequencing. Do not flash or enable motors without the bench checklist. See TEST_REPORT.md for the current evidence and limitations.
+- M8 Add tested Linux and Docker installs, backup tooling and platform runbooks

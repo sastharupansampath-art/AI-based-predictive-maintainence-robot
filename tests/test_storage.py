@@ -55,3 +55,17 @@ def test_retention(tmp_path):
     db.prune(30)
     assert db.rows("alerts") == db.rows("telemetry") == []
     assert db.rows("inspections")[0]["inspection_id"] == "active"
+
+
+def test_backup(tmp_path):
+    from scripts.backup import snapshot
+
+    path = tmp_path / "db"
+    dst = tmp_path / "recovered"
+    db = Store(path)
+    db.start("test", "normal")
+    db.finish("test", "completed")
+    assert snapshot(path, dst) == 1
+    assert Store(dst).rows("inspections") == db.rows("inspections")
+    with pytest.raises(FileExistsError):
+        snapshot(path, dst)

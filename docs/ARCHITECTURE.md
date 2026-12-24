@@ -10,7 +10,7 @@ The database uses WAL, foreign keys and a schema version in PRAGMA user_version.
 
 ## API map
 
-All routes below use /api. GET robots and assets return the configured lab identity. GET health returns mode, broker, robot and active ID. GET telemetry, history, assessments, alerts and inspections support id and limit (1–1000, newest first). GET reports/{inspection_id} includes readings and alerts up to 1000 each. GET live streams current health and the latest stored reading every 400 ms. Check its timestamp before treating it as current. Each live connection occupies one Waitress thread. Keep to a few tabs.
+All routes below use /api. Use the /api/v1 prefix for new clients. GET robots and assets return the configured lab identity. GET health returns mode, broker, robot and active ID. GET telemetry, history, assessments, alerts and inspections support id and limit (1–1000, newest first). GET reports/{inspection_id} includes readings and alerts up to 1000 each. GET live streams current health and the latest stored reading every 400 ms. Check its timestamp before treating it as current. Each live connection occupies one Waitress thread. Keep to a few tabs.
 
 POST inspections takes a JSON object with scenario. POST stop requests a software stop. POST alerts/{message_id}/ack records acknowledgement. POST telemetry accepts a complete simulation packet. See AUTHENTICATION.md for credentials and permissions. A 202 means the command was queued, not that it executed. A 409 indicates busy, offline or idle conflict. A 422 indicates bad or duplicate telemetry.
 

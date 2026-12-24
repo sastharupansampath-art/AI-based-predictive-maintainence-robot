@@ -12,7 +12,7 @@ with sync_playwright() as p:
     page = browser.new_page(
         http_credentials=dict(username="operator", password=os.environ["PM_OPERATOR"])
     )
-    page.goto("http://127.0.0.1:8080")
+    page.goto(f"http://127.0.0.1:{int(os.getenv('PM_HTTP_PORT', '8080'))}")
     page.wait_for_selector("#start:enabled")
     page.evaluate("""() => {
  const stamp=document.querySelector('#stamp');

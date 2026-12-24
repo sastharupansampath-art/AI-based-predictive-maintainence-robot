@@ -19,7 +19,7 @@ def api(path, body=None):
     ).decode()
     with urlopen(
         Request(
-            "http://127.0.0.1:8080/api/" + path,
+            f"http://127.0.0.1:{int(os.getenv('PM_HTTP_PORT', '8080'))}/api/" + path,
             json.dumps(body).encode() if body is not None else None,
             {
                 "Authorization": "Basic " + token

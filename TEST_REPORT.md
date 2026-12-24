@@ -36,3 +36,12 @@ scripts/check_acl.py confirmed MQTT reason 135 (Not authorized) when the API use
 - M5 ESP32 Arduino build passed, flash 312665 bytes and RAM 22612 bytes. Pseudo-terminal unplug exposed termios failure, now normalized. 22 tests passed. Physical hardware NOT VERIFIED.
 - M6 22 tests and Chromium six-view mobile-width verification passed. 26 DOM changes measured at 215 ms p95.
 - M7 25 tests passed including database failure recovery, redaction, stale heartbeat and retention. A separate 7200-second run started. See final evidence below.
+
+### Deployment evidence
+
+- Fresh Linux checkout using deploy/install.sh and Python 3.12 passed 25 tests and skipped the optional PostgreSQL test. The full test environment ran all 26 against a local PostgreSQL server and SQLite. Ruff passed.
+- Docker build failed to validate the environment proxy certificate initially. With the trusted bundle supplied as a temporary BuildKit secret, the clean image built successfully. The API ran as UID 10001 and the application directory excluded .env and the broker credential file. Isolated Compose on loopback port 8088 ran all eight scenarios and Chromium start/stop with all six views. Compose services were then shut down.
+- A disposable Mosquitto listener negotiated TLS 1.3 and authenticated the API account. Default untrusted verification rejected the test certificate. No remote proxy or site certificate was installed.
+- An online SQLite snapshot and a restore to a fresh file passed integrity and foreign-key checks with 22 matching inspection records. Do not infer PostgreSQL disaster recovery from this SQLite test.
+- Windows, Raspberry Pi, actual wiring, battery, driver, encoder direction, physical emergency stop and real motor data remain NOT VERIFIED.
+- M8 clean install and isolated Compose checks documented above. Physical hardware NOT VERIFIED.

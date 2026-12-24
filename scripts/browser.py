@@ -11,7 +11,7 @@ with sync_playwright() as p:
     )
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto("http://127.0.0.1:8080")
+    page.goto(f"http://127.0.0.1:{int(os.getenv('PM_HTTP_PORT', '8080'))}")
     page.wait_for_selector("#values article")
     assert "valid" in page.locator("#provenance").inner_text()
     page.set_viewport_size({"width": 390, "height": 820})

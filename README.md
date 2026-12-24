@@ -67,3 +67,11 @@ The model flags unusual windows against a synthetic baseline. It cannot establis
 ### Dashboard data freshness
 
 The dashboard uses /api/v1. The original routes still accept the same login. New readings show HEALTHY where older reports show NORMAL. Motor condition shows model version, source, valid-signal percentage and reading time. Live requires the current inspection ID, a connected sampling robot and an event younger than four seconds. A disconnected stream shows UNKNOWN. History lists the latest 100 assessments in the selected series. Emergency stopped requires a ROS reset, not a new start request.
+
+### Engineering update
+
+- [Gap analysis](GAP_ANALYSIS.md) and [deployment runbook](docs/DEPLOYMENT.md)
+- [OpenAPI v1](docs/openapi.yaml), [session security](docs/AUTHENTICATION.md) and [database recovery](docs/DATABASE.md)
+- [Training, ingestion and replacement](docs/TRAINING.md)
+
+Use scripts/soak.py on a dedicated default SQLite simulation. PM_TEST_PG may point to an isolated PostgreSQL test database with the postgres extra installed. Never aim tests at operating equipment. New versions of the host and firmware must be installed together for serial sequence synchronization.
