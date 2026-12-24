@@ -1,16 +1,18 @@
-import hmac
+import hashlib
 import json
 import os
+import re
 import sqlite3
 import threading
 import time
 
-from flask import Flask, Response, render_template, request
+from flask import Flask, Response, g, render_template, request
 from jsonschema import ValidationError
 from waitress import serve
 
 from pm_robot import IDENT, MODE, ROOT
 from pm_robot.adapters.mqtt import Bus
+from pm_robot.adapters.security import protect
 from pm_robot.adapters.sql import Store
 from pm_robot.application.service import Service
 
@@ -22,9 +24,6 @@ def create_app(service=None):
         static_folder=str(ROOT / "dashboard/static"),
     )
     app.config["MAX_CONTENT_LENGTH"] = 16384
-    keys = [os.environ["PM_OPERATOR"], os.environ["PM_VIEWER"]]
-    if any(len(k) < 24 for k in keys) or keys[0] == keys[1]:
-        raise RuntimeError("distinct long credentials required")
     if service is None:
         service = Service(Store(os.getenv("PM_DB", "robot.db")))
         service.bus = Bus(
@@ -34,28 +33,16 @@ def create_app(service=None):
         threading.Thread(target=service.watchdog, daemon=True).start()
     db = service.db
 
-    @app.before_request
-    def auth():
-        if not request.path.startswith("/api/"):
-            return
-        a = request.authorization
-        if (
-            not a
-            or a.type != "basic"
-            or a.username not in ("operator", "viewer")
-            or not hmac.compare_digest(
-                (a.password or "").encode(), keys[int(a.username == "viewer")].encode()
-            )
-        ):
-            return (
-                {"error": "authentication required"},
-                401,
-                {"WWW-Authenticate": 'Basic realm="Robot"'},
-            )
-        if request.method == "POST" and (
-            a.username != "operator" or request.headers.get("X-PM") != "1"
-        ):
-            return {"error": "operator required"}, 403
+    active = protect(app, db)
+    db.prune(int(os.getenv("PM_RETENTION_DAYS", "0")))
+
+    @app.get("/api/v1/ready")
+    def ready():
+        h = service.health()
+        h["database"] = db.ready()
+        return h, 200 if h["database"] and h["broker"] and h[
+            "robot"
+        ] != "offline" else 503
 
     @app.after_request
     def secure(r):
@@ -80,11 +67,18 @@ def create_app(service=None):
             return [IDENT]
         if name not in ("history", "telemetry", "inspections", "alerts", "assessments"):
             return {"error": "not found"}, 404
-        limit = request.args.get("limit", 100, type=int)
+        try:
+            limit = int(request.args.get("limit", 100))
+            offset = int(request.args.get("offset", 0))
+            if not 1 <= limit <= 1000 or not 0 <= offset <= 10000000:
+                raise ValueError
+        except ValueError:
+            return {"error": "invalid pagination"}, 400
         rows = db.rows(
             name if name in ("alerts", "inspections") else "telemetry",
             request.args.get("id"),
-            min(1000, max(1, limit)),
+            limit,
+            offset,
         )
         if name == "assessments":
             return [dict(r["assessment"], message_id=r["message_id"]) for r in rows]
@@ -106,7 +100,22 @@ def create_app(service=None):
         d = request.get_json(silent=True)
         if not isinstance(d, dict):
             return {"error": "JSON object required"}, 400
-        return service.request(d.get("scenario", "normal"))
+        if set(d) - {"scenario"}:
+            return {"error": "unsupported field"}, 400
+
+        def start_once():
+            return service.request(d.get("scenario", "normal"))
+
+        key = request.headers.get("Idempotency-Key")
+        if key is None:
+            return start_once()
+        if not re.fullmatch("[A-Za-z0-9_-]{8,80}", key):
+            return {"error": "bad idempotency key"}, 400
+        return db.once(
+            key,
+            hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest(),
+            start_once,
+        )
 
     @app.post("/api/stop")
     def stop():
@@ -127,8 +136,10 @@ def create_app(service=None):
 
     @app.get("/api/live")
     def live():
+        token = g.token
+
         def events():
-            while True:
+            while active(token):
                 yield (
                     "data: "
                     + json.dumps(
@@ -145,6 +156,14 @@ def create_app(service=None):
             events(), mimetype="text/event-stream", headers={"X-Accel-Buffering": "no"}
         )
 
+    for rule in list(app.url_map.iter_rules()):
+        if rule.rule.startswith("/api/") and not rule.rule.startswith("/api/v1/"):
+            app.add_url_rule(
+                rule.rule.replace("/api/", "/api/v1/"),
+                "v1_" + rule.endpoint,
+                app.view_functions[rule.endpoint],
+                methods=rule.methods,
+            )
     return app
 
 

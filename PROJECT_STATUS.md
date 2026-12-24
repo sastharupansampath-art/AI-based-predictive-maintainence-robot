@@ -10,3 +10,4 @@ The December 31 decision still needs an extended soak and a Windows 11 checkout 
 ## Engineering follow-up
 
 - M0 Audit the existing simulation candidate
+- M1 Add session security, v1 endpoints and transactional PostgreSQL support

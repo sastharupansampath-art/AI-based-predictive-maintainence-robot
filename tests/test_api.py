@@ -61,3 +61,35 @@ def test_data(client, scenario, state):
     if state != "NORMAL":
         assert post("alerts/" + p["message_id"] + "/ack", {}).json["acknowledged"]
     assert post("stop", {}).status_code == 202
+
+
+def test_session(client, monkeypatch):
+    h = {"X-PM": "1"}
+    token = client.post(
+        "/api/v1/session", headers=h, auth=("operator", "OPERATOR" * 5)
+    ).json["token"]
+    h.update({"Authorization": "Bearer " + token, "Idempotency-Key": "attempt_1"})
+    first = client.post("/api/v1/inspections", headers=h, json={})
+    assert first.status_code == 202
+    assert first.json == client.post("/api/v1/inspections", headers=h, json={}).json
+    assert (
+        client.post(
+            "/api/v1/inspections", headers=h, json={"scenario": "load"}
+        ).status_code
+        == 409
+    )
+    assert client.get("/api/v1/history?offset=-1", headers=h).status_code == 400
+    assert client.delete("/api/v1/session", headers=h).status_code == 200
+    assert client.get("/api/v1/health", headers=h).status_code == 401
+    monkeypatch.setenv("PM_LOGIN_LIMIT", "1")
+    assert client.get("/api/v1/health", headers=h).status_code == 429
+
+
+def test_viewer(client):
+    h = {"X-PM": "1"}
+    token = client.post(
+        "/api/v1/session", auth=("viewer", "VIEWER" * 5), headers=h
+    ).json["token"]
+    h["Authorization"] = "Bearer " + token
+    assert client.get("/api/v1/ready", headers=h).status_code == 200
+    assert client.post("/api/v1/stop", headers=h).status_code == 403

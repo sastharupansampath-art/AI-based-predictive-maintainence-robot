@@ -2,8 +2,9 @@
 name="pm-robot"
 version="0.1.0"
 requires-python=">=3.12"
-dependencies=["flask>=3.1","numpy","pandas","scikit-learn","jsonschema","pyyaml","paho-mqtt>=2","pyserial","waitress"]
+dependencies=["flask>=3.1","numpy","pandas","scikit-learn","jsonschema","pyyaml","paho-mqtt>=2","pyserial","waitress","psutil"]
 [project.optional-dependencies]
+postgres=["psycopg[binary]>=3"]
 dev=["pytest","ruff","xacro"]
 [tool.setuptools.packages.find]
 where=["src"]

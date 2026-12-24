@@ -15,3 +15,4 @@
 ## Engineering follow-up
 
 - [x] M0 Audit the existing simulation candidate
+- [x] M1 Add session security, v1 endpoints and transactional PostgreSQL support

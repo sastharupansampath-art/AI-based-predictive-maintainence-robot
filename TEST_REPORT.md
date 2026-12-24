@@ -29,3 +29,4 @@ scripts/check_acl.py confirmed MQTT reason 135 (Not authorized) when the API use
 ## Engineering follow-up
 
 - M0 baseline 13 passed on Linux.
+- M1 17 passed including live PostgreSQL, SQLite migration and recovery, bearer revocation, rate limit and role tests.

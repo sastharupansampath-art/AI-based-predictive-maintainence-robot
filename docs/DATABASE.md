@@ -1,0 +1,7 @@
+# Storage
+
+PM_DB defaults to robot.db. For PostgreSQL install the postgres extra and set PM_DB to a secret postgresql:// URI for a dedicated empty database. Use TLS verification outside the local host. Start one API instance. Each operation opens a short transaction. Both engines enforce uniqueness of active status, message ID and inspection sequence. Version 1 holds inspections, telemetry including JSON assessments, and alerts. Version 2 adds audit, rejected message metadata, and idempotency keys. SQLite tracks user_version and PostgreSQL tracks migrations. PM_RETENTION_DAYS defaults to 0 (keep everything). Positive values prune ended inspections and related data plus expired audit, rejection and key records on startup. Back up before enabling it.
+
+Stop the API first. Use sqlite3 robot.db ".backup 'backup.db'" then sqlite3 backup.db 'PRAGMA integrity_check'. Restore by setting PM_DB to a verified fresh copy, never overwriting a live WAL database. For PostgreSQL use pg_dump -Fc and pg_restore --exit-on-error into a new database using protected libpq connection settings. Switch PM_DB, restart, check readiness and compare inspection counts. Keep backups encrypted and separate from Git.
+
+Use Idempotency-Key on inspection creation. Matching retries return the original response. A different body or unresolved reservation gives 409. After an interrupted reservation inspect the latest run before using a new key. Acknowledgement only updates a previously unacknowledged alert.

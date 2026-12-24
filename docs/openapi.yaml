@@ -1,0 +1,47 @@
+openapi: 3.1.0
+info: {title: Inspection API, version: '1.0'}
+servers: [{url: /api/v1}]
+security: [{bearer: []}, {basic: []}]
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+    basic: {type: http, scheme: basic}
+  parameters:
+    csrf: &csrf {in: header, name: X-PM, required: true, schema: {const: '1'}}
+    id: &id {in: path, name: id, required: true, schema: {type: string}}
+paths:
+  /session:
+    post: {parameters: [*csrf], responses: {'200': {description: Opaque token and role with expiry in seconds}}}
+    delete: {parameters: [*csrf], responses: {'200': {description: Revoked}}}
+  /health: {get: {responses: {'200': {description: Monitoring snapshot}}}}
+  /ready: {get: {responses: {'200': {description: Ready}, '503': {description: Dependency unavailable}}}}
+  /live: {get: {responses: {'200': {description: SSE health and latest measurement}}}}
+  /inspections:
+    get: &list
+      parameters:
+        - {in: query, name: id, schema: {type: string}}
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 1000}}
+        - {in: query, name: offset, schema: {type: integer, minimum: 0}}
+      responses: {'200': {description: Newest first, content: {application/json: {schema: {type: array, items: {type: object}}}}}}
+    post:
+      parameters: [*csrf, {in: header, name: Idempotency-Key, schema: {type: string, pattern: '^[A-Za-z0-9_-]{8,80}$'}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, properties: {scenario: {enum: [normal, load, overheating, obstacle, vibration, missing, invalid, offline]}}}
+      responses: {'202': {description: Queued inspection_id}, '409': {description: Conflict}}
+  /stop: {post: {parameters: [*csrf], responses: {'202': {description: Software stop requested}}}}
+  /telemetry:
+    get: *list
+    post:
+      parameters: [*csrf]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '../contracts/telemetry.v1.schema.json'}}}}
+      responses: {'200': {description: Assessment}, '422': {description: Rejected}}
+  /history: {get: *list}
+  /assessments: {get: *list}
+  /alerts: {get: *list}
+  /robots: {get: {responses: {'200': {description: Robot identity array}}}}
+  /assets: {get: {responses: {'200': {description: Asset identity array}}}}
+  /alerts/{id}/ack: {post: {parameters: [*csrf, *id], responses: {'200': {description: Acknowledged flag for message ID}}}}
+  /reports/{id}: {get: {parameters: [*id], responses: {'200': {description: Inspection with readings and alerts}}}}
