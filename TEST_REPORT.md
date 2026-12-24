@@ -2,7 +2,7 @@
 Core 2 tests passed after fixing wrong-mode fixture to use valid hardware enum.
 9 pytest tests passed including API role checks and assessment scenarios.
 Mosquitto integration passed all eight scripts/e2e.py scenarios. Chromium passed start, stop and six routes.
-Ubuntu 24.04 ROS Jazzy Colcon built seven packages. Imported the generated InspectionState. Gazebo runtime pending.
+Ubuntu 24.04 ROS Jazzy Colcon built seven packages. Imported the generated InspectionState.
 Serial CRC, version, framing and reply correlation included in 10 passing Pytests.
 Broker restart during acquisition recorded disconnected, then 100 fresh readings after automatic recovery. See scripts/recovery.py.
 
@@ -19,3 +19,9 @@ Broker restart during acquisition recorded disconnected, then 100 fresh readings
 The first ESP32 compilation failed on an ArduinoJson member comparison. Explicit version type validation fixed it. PlatformIO espressif32 6.9.0, esp32dev Arduino build succeeded. The linker reported 22,604 bytes RAM and 312,349 bytes flash. No device was flashed or electrically tested. The preliminary latest-platform dependency install exhausted disk, so the working project pins the tested release.
 
 scripts/check_acl.py confirmed MQTT reason 135 (Not authorized) when the API user attempted to publish to the gateway telemetry topic. The browser and broker use different credentials. No secrets are tracked.
+
+## Final local checks
+
+- Python 3.12.14 on Linux, 13 Pytest tests passed. Ruff and pip check passed. Includes drivetrain interface consistency, v1 quality, order and duplicate handling, role restrictions, persistence, assessment and serial integrity.
+- Demo supervisor tested using an editable installation. Six consecutive simulated inspections completed in 66.6 seconds with 600 total telemetry records. This short run does not establish multi-hour reliability.
+- Windows 11, the GitHub-hosted PR workflow, real electrical sensing and motor movement were not verified. No industrial certification or accuracy claim.

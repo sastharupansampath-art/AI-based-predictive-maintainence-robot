@@ -9,3 +9,5 @@ Seed 897. 300 normal windows and 100 each vibration, heat and load. No real mach
 Local p95 inference 4.58 ms. Validation, assessment and SQLite commit together p95 11.15 ms. Excludes network and browser.
 
 Local simulation delivered 100 rows at 9.99 Hz. Event creation to DOM change for 25 distinct displayed frames was 138 ms p95, 208 ms maximum.
+
+The short repeated run completed six default 100-window inspections in 66.6 seconds including simulated approaches. A multi-hour soak is outstanding. Run scripts/soak.py with its default 7200-second duration on an isolated demo. The browser displays the latest available sample per SSE interval, so DOM age does not measure the delivery latency of every stored sample.

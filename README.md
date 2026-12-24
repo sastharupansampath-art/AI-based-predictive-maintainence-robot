@@ -1,4 +1,5 @@
 # AI-based-predictive-maintainence-robot
+
 ## Predictive maintenance inspection lab
 
 A single-robot research prototype for synthetic motor inspections. The default demo uses a kinematic rover, simulated sensors, a real Mosquitto broker, Flask, SQLite, scikit-learn and a live dashboard. [Gazebo](docs/ROS.md) adds simulated wheel physics, range sensing and odometry. The [hardware gateway](docs/HARDWARE.md) is stationary and requires bench verification.
@@ -46,6 +47,7 @@ With the demo running, use another activated Bash terminal. Run each test alone.
 
 ~~~bash
 set -a; . ./.env; set +a
+python scripts/check_acl.py
 python scripts/e2e.py
 python scripts/recovery.py
 python -m pip install playwright
