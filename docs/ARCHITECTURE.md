@@ -1,0 +1,21 @@
+# ADR 001 · Shared inspection path
+
+Accepted for the December MVP. The original title-only repository imposed no migration conflicts. Windows 11 and Python 3.12 host the local application. Ubuntu 24.04 runs Jazzy and Harmonic. Use the checkout in editable mode because configuration, schemas and dashboard assets live beside the Python package.
+
+One API process owns a Paho worker thread and a watchdog. This avoids synchronizing inspection ownership across processes. Use exactly one gateway per robot. The functional simulator, Gazebo manager and serial gateway implement the same approach and sampling workflow. Configuration selects the mode. Only the ROS manager publishes drive velocity, with ros2_control enforcing a command timeout. No SLAM or navigation dependency.
+
+An operator starts an inspection. Service writes a running row before publishing the command. The gateway validates identity, time, action and mode, and ignores recently seen command IDs. It approaches the station, stops, then collects windows. The API checks each packet, assesses it and stores its result in one SQLite transaction. A non-normal state transition creates an alert. Completion requires the configured sample count. Lost starts time out after 15 seconds, then gaps over four seconds abort acquisition. A restart marks a previously active run interrupted. There is no automatic resumption of motion.
+
+The database uses WAL, foreign keys and a schema version in PRAGMA user_version. Version 1 creates inspection, telemetry and alert tables, an active-inspection constraint and per-inspection sequence index. Use SQLite backup while running or stop the API before copying all data. No automatic retention. Archive old runs before long deployments.
+
+## API map
+
+All routes below use /api. GET robots and assets return the configured lab identity. GET health returns mode, broker, robot and active ID. GET telemetry, history, assessments, alerts and inspections support id and limit (1–1000, newest first). GET reports/{inspection_id} includes readings and alerts up to 1000 each. GET live streams current health and the latest stored reading every 400 ms. Check its timestamp before treating it as current. Each live connection occupies one Waitress thread. Keep to a few tabs.
+
+POST inspections takes a JSON object with scenario. POST stop requests a software stop. POST alerts/{message_id}/ack records acknowledgement. POST telemetry accepts a complete simulation packet. See AUTHENTICATION.md for credentials and permissions. A 202 means the command was queued, not that it executed. A 409 indicates busy, offline or idle conflict. A 422 indicates bad or duplicate telemetry.
+
+## Model card
+
+if-synthetic-1 uses 48 Isolation Forest trees, contamination 0.01 and seed 42. It fits 1024 synthetic normal windows on startup. Features in order are acceleration RMS, absolute peak, temperature, current and voltage. Normal means are 0.35, 0.9, 38, 0.8 and 7.4. Standard deviations are 0.05, 0.21, 1, 0.09 and 0.12. The simulator removes the mean of 64 synthetic acceleration points. Firmware uses 24 X-axis samples. Both output RMS and absolute peak. Adjacent valid readings provide per-window deltas.
+
+Missing or invalid inputs yield UNKNOWN. A negative forest score or first threshold yields WATCH. Second thresholds yield ALARM. Engineering limits in config/thresholds.yaml are demonstration values. They are unsuitable as motor protection. Validate on real mounted equipment, stratify by operating load and retrain before field use. No remaining-life prediction or definitive diagnosis.

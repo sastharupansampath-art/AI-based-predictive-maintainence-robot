@@ -76,7 +76,7 @@ void process(){
   snprintf(expected,sizeof expected,"%04X",crc(line));
   if(strcmp(expected,tag))return;
   JsonDocument d,reply;
-  if(deserializeJson(d,line)||d.size()!=3||d["v"]!=1||!d["seq"].is<uint32_t>())return;
+  if(deserializeJson(d,line)||d.size()!=3||!d["v"].is<int>()||d["v"].as<int>()!=1||!d["seq"].is<uint32_t>())return;
   const char *cmd=d["cmd"]|"";
   if(strcmp(cmd,"STOP") && strcmp(cmd,"SAMPLE"))return;
   lastCommand=millis();

@@ -5,3 +5,17 @@ Mosquitto integration passed all eight scripts/e2e.py scenarios. Chromium passed
 Ubuntu 24.04 ROS Jazzy Colcon built seven packages. Imported the generated InspectionState. Gazebo runtime pending.
 Serial CRC, version, framing and reply correlation included in 10 passing Pytests.
 Broker restart during acquisition recorded disconnected, then 100 fresh readings after automatic recovery. See scripts/recovery.py.
+
+## Jazzy on Ubuntu 24.04.5 with Gazebo Sim 8.16.0
+
+- Colcon built seven packages. Colcon test discovered zero registered tests. The runtime checks below ran separately.
+- Headless Harmonic loaded the rover. Controller manager listed drive and joint_state_broadcaster active. The optional ros2 control CLI was unavailable, so the check used the list_controllers service.
+- scripts/ros_smoke.py received front lidar, wheel odometry and InspectionState. Before approach range was 0.890 m and odometry x approximately 0. After approach range was 0.506 m and x was 0.384 m.
+- scripts/e2e.py normal obstacle overheating against the ROS manager and real Mosquitto produced completed 100, blocked 0, completed 100. Obstacle was injected in software. The station approach used simulated lidar. Motor sensor readings remained synthetic.
+- KDL warned about root link inertia. Controllers loaded and the simulation moved. The disposable ROS test container was removed afterward to free build space.
+
+## Firmware and security
+
+The first ESP32 compilation failed on an ArduinoJson member comparison. Explicit version type validation fixed it. PlatformIO espressif32 6.9.0, esp32dev Arduino build succeeded. The linker reported 22,604 bytes RAM and 312,349 bytes flash. No device was flashed or electrically tested. The preliminary latest-platform dependency install exhausted disk, so the working project pins the tested release.
+
+scripts/check_acl.py confirmed MQTT reason 135 (Not authorized) when the API user attempted to publish to the gateway telemetry topic. The browser and broker use different credentials. No secrets are tracked.
