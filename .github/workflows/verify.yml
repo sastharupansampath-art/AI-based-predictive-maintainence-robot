@@ -1,0 +1,41 @@
+name: Verify robot
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e '.[dev]'
+      - run: ruff check src apps scripts tests robotics/ros2_ws/src
+      - run: pytest -q
+      - name: Run through local Mosquitto
+        run: |
+          python scripts/setup.py
+          python scripts/demo.py &
+          supervisor=$!
+          trap 'kill "$supervisor" || true; docker compose down' EXIT
+          set -a
+          source .env
+          set +a
+          for n in {1..60}; do
+            if curl -fsS -u "operator:$PM_OPERATOR" http://127.0.0.1:8080/api/health | grep -q idle; then break; fi
+            sleep 1
+          done
+          python scripts/check_acl.py
+          python scripts/e2e.py
+  firmware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install platformio
+      - run: pio run -d firmware/esp32

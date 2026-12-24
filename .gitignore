@@ -1,0 +1,13 @@
+.env
+.venv/
+*.db*
+*.sqlite*
+*.egg-info/
+__pycache__/
+.pio/
+build/
+install/
+log/
+*.passwd
+.rosdeps/
+.rosenv/

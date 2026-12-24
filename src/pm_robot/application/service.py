@@ -1,0 +1,100 @@
+import threading
+import time
+from uuid import uuid4
+
+from pm_robot import CFG, IDENT, MODE, now
+from pm_robot.domain.assessment import Engine
+from pm_robot.domain.contracts import command
+
+from .ports import Repository
+
+
+class Service:
+    def __init__(self, db: Repository):
+        self.db = db
+        self.engine = Engine()
+        self.state = "offline"
+        self.last = 0
+        self.lock = threading.RLock()
+        self.active = None
+        for row in db.rows("inspections", limit=1):
+            if row["status"] == "running":
+                db.finish(row["inspection_id"], "interrupted")
+
+    def health(self):
+        return dict(
+            mode=MODE,
+            broker=self.bus.client.is_connected(),
+            robot=self.state if time.monotonic() - self.last < 4 else "offline",
+            active=self.active,
+        )
+
+    def request(self, scenario, action="inspection", reason="stopped"):
+        with self.lock:
+            i = self.active if action == "stop" else uuid4().hex
+            if not i:
+                return {"error": "idle"}, 409
+            cmd = dict(
+                IDENT,
+                inspection_id=i,
+                event_time_utc=now(),
+                scenario=scenario,
+                action=action,
+            )
+            if not command.is_valid(cmd) or (
+                MODE == "hardware" and scenario != "normal"
+            ):
+                return {"error": "invalid scenario"}, 400
+            if action == "inspection":
+                if self.active or self.health()["robot"] != "idle":
+                    return {"error": "robot unavailable"}, 409
+                self.db.start(i, scenario)
+                self.active = i
+                self.deadline = time.monotonic() + 15
+            if not self.bus.send("commands/" + action, cmd):
+                self.finish("disconnected")
+                return {"error": "disconnected"}, 503
+            if action == "stop":
+                self.finish(reason)
+            return {"inspection_id": i}, 202
+
+    def finish(self, status):
+        self.db.finish(self.active, status)
+        self.active = None
+
+    def receive(self, topic, d):
+        with self.lock:
+            if topic == "state":
+                if d.get("mode") == MODE and d.get("status") in (
+                    "idle",
+                    "moving",
+                    "sampling",
+                    "offline",
+                    "blocked",
+                ):
+                    self.state = d["status"]
+                    self.last = time.monotonic()
+            elif topic == "telemetry":
+                a = self.db.save(d, self.engine)
+                self.deadline = time.monotonic() + 4
+                return a
+            elif (
+                self.active
+                and d.get("inspection_id") == self.active
+                and d.get("status") in ("completed", "blocked", "failed", "stopped")
+            ):
+                status = d["status"]
+                if (
+                    status == "completed"
+                    and len(self.db.rows("telemetry", self.active, CFG["samples"]))
+                    != CFG["samples"]
+                ):
+                    status = "incomplete"
+                self.finish(status)
+
+    def watchdog(self):
+        while True:
+            time.sleep(0.25)
+            with self.lock:
+                if self.active and time.monotonic() > self.deadline:
+                    self.request("normal", "stop", "timeout")

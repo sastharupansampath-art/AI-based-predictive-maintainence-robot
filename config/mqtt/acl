@@ -1,0 +1,10 @@
+user api
+topic write pm/v1/lab/rover/commands/+
+topic read pm/v1/lab/rover/telemetry
+topic read pm/v1/lab/rover/state
+topic read pm/v1/lab/rover/results/inspection
+user gateway
+topic read pm/v1/lab/rover/commands/+
+topic write pm/v1/lab/rover/telemetry
+topic write pm/v1/lab/rover/state
+topic write pm/v1/lab/rover/results/inspection

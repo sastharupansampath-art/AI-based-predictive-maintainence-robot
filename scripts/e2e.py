@@ -1,0 +1,67 @@
+import base64
+import json
+import os
+import sys
+import time
+from urllib.request import Request, urlopen
+
+
+def api(path, body=None):
+    token = base64.b64encode(
+        ("operator:" + os.environ["PM_OPERATOR"]).encode()
+    ).decode()
+    with urlopen(
+        Request(
+            "http://127.0.0.1:8080/api/" + path,
+            json.dumps(body).encode() if body is not None else None,
+            {
+                "Authorization": "Basic " + token,
+                "Content-Type": "application/json",
+                "X-PM": "1",
+            },
+        ),
+        timeout=5,
+    ) as r:
+        return json.load(r)
+
+
+def run(scenario):
+    for _ in range(40):
+        if api("health")["robot"] == "idle":
+            break
+        time.sleep(0.25)
+    i = api("inspections", {"scenario": scenario})["inspection_id"]
+    for _ in range(140):
+        time.sleep(0.2)
+        if not api("health")["active"]:
+            break
+    r = api("reports/" + i)
+    status = r["inspection"]["status"]
+    data = r["readings"]
+    print(scenario, status, len(data), flush=True)
+    assert status == {"offline": "timeout", "obstacle": "blocked"}.get(
+        scenario, "completed"
+    )
+    if status == "completed":
+        assert len(data) == 100 == len({d["message_id"] for d in data})
+        if scenario != "normal":
+            assert (
+                r["alerts"]
+                and api("alerts/" + r["alerts"][0]["message_id"] + "/ack", {})[
+                    "acknowledged"
+                ]
+            )
+
+
+if __name__ == "__main__":
+    for scenario in sys.argv[1:] or [
+        "normal",
+        "overheating",
+        "obstacle",
+        "offline",
+        "load",
+        "missing",
+        "invalid",
+        "vibration",
+    ]:
+        run(scenario)

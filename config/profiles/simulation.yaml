@@ -1,0 +1,4 @@
+hz: 10
+samples: 100
+qos: 1
+mode: simulation

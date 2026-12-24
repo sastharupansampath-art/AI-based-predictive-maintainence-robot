@@ -1,0 +1,13 @@
+# Delivery order
+- [x] Contracts, SQLite and simulation
+- [x] Assessment, Flask, MQTT and dashboard inspection
+- [x] ROS Jazzy and Harmonic integration
+- [x] ESP32 and gateway
+- [x] Reliability, deployment and handoff
+
+## Open validation
+
+- [ ] Before release, run the two-hour soak on a persistent machine and inspect database growth, logs and resource use. Smoke-test a clean Windows 11 installation. Confirm PR CI execution.
+- [ ] In January, identify Pi and motor/driver ratings, verify power, grounding and independent emergency stop. Check the serial protocol against a disconnected ESP32 and validate sensor calibration.
+- [ ] Before powered tests, implement and validate the selected driver enable logic, physical interlocks, encoder direction and motor cutoff on loss of serial communication.
+- [ ] Collect labelled motor data under multiple loads. Establish acceptable error rates and replace the synthetic baseline before real maintenance decisions.

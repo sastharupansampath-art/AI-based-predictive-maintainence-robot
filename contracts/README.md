@@ -1,0 +1,21 @@
+# Version 1 protocols
+
+Use JSON UTF-8. Both schemas reject unknown envelope keys. The lab has one robot rover and asset motor. UTC event timestamps may be at most 5 s old or 2 s ahead on arrival. Synchronize clocks. A packet belongs to one active inspection and configured source mode. Sequence numbers start at zero and increase within the configured window count. Gaps can be ingested but prevent a complete result. Unique message IDs protect against redelivery across runs. Received time is stamped by the API.
+
+|Measurement|Unit|
+|---|---|
+|vibration_rms, vibration_peak|m/s²|
+|temperature|°C|
+|motor_current|A|
+|motor_voltage|V|
+|obstacle_distance|m|
+
+Each entry has value and quality (good, missing, invalid). Omitted values or non-good indicators lead to UNKNOWN. Safety clearance loss stops acquisition. Reject malformed or nonfinite numbers at ingress.
+
+## MQTT 5
+
+Under pm/v1/lab/rover/, commands/inspection and commands/stop carry inspection_command.v1. The gateway sends telemetry.v1 to telemetry and sends inspection_id and status to results/inspection. Status is completed, blocked, failed or stopped. Only state is retained. It carries status, mode and normally time. An offline will covers unexpected disconnects. Messages expire after five seconds. QoS defaults to 1. A disconnected worker resubscribes on reconnect. There is no offline backlog replay.
+
+## ESP32 USB
+
+115200 baud 8N1. Send compact JSON bytes, an asterisk, four uppercase hexadecimal CRC-16/CCITT-FALSE digits over the JSON only, and LF. The host limits replies to 512 bytes. Requests must fit 159 bytes before LF. Use the frame and decode functions in src/pm_robot/adapters/serial_device.py. Requests contain v (1), seq (unsigned integer) and cmd (STOP or SAMPLE). The device echoes v and seq. SAMPLE adds ms, ticks in pin order and values ordered as RMS, peak, temperature, current, voltage and distance. Null represents missing data. Malformed frames are discarded. The gateway applies a 400 ms read timeout and fails the inspection on a broken response.

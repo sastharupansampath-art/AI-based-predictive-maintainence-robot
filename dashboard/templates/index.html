@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Fieldline · Inspection console</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script defer src="/static/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong>▥ &nbsp; Fieldline</strong
+      ><span>LAB &nbsp; / &nbsp; ROVER 01</span><b id="mode">CONNECTING</b>
+    </header>
+    <nav>
+      <a href="#overview">Overview</a><a href="#robot">Robot</a
+      ><a href="#asset">Motor condition</a><a href="#history">History</a
+      ><a href="#alerts">Alerts</a><a href="#reports">Reports</a>
+    </nav>
+    <main>
+      <div class="row">
+        <h1 id="title">Overview</h1>
+        <span id="health" role="status">Connecting…</span>
+      </div>
+      <section data-view="overview robot">
+        <div class="row">
+          <div>
+            <small>INSPECTION STATION &nbsp; / &nbsp; 01</small>
+            <h2>Test motor</h2>
+            <span id="job"></span>
+          </div>
+          <div class="row">
+            <select aria-label="Scenario" id="scenario">
+              <option value="normal">Normal operation</option>
+              <option value="vibration">Excess vibration</option>
+              <option value="overheating">Overheating</option>
+              <option value="load">High load</option>
+              <option value="missing">Missing sensor</option>
+              <option value="invalid">Invalid reading</option>
+              <option value="offline">Telemetry loss</option>
+              <option value="obstacle">Obstacle</option></select
+            ><button id="start" disabled>Start inspection</button
+            ><button id="stop" disabled>Stop</button>
+          </div>
+        </div>
+        <p id="feedback" role="alert"></p>
+      </section>
+      <section data-view="overview asset">
+        <div class="row">
+          <h2 id="condition">Awaiting readings</h2>
+          <span id="stamp"></span>
+        </div>
+        <p id="reason"></p>
+        <div id="values"></div>
+      </section>
+      <section data-view="overview history asset">
+        <div class="row">
+          <h2>Signal history</h2>
+          <select id="range" aria-label="Inspection"></select>
+        </div>
+        <div id="plots"></div>
+      </section>
+      <section data-view="alerts">
+        <h2>Maintenance log</h2>
+        <div id="log"></div>
+      </section>
+      <section data-view="reports">
+        <h2>Inspection reports</h2>
+        <div id="runs"></div>
+      </section>
+      <footer>
+        Fieldline &nbsp; / &nbsp; Condition assessment · Synthetic baseline ·
+        Research prototype
+      </footer>
+    </main>
+  </body>
+</html>
