@@ -1,0 +1,66 @@
+{
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "site_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+    },
+    "robot_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+    },
+    "asset_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+    },
+    "inspection_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+    },
+    "source_mode": {
+      "enum": [
+        "simulation",
+        "hardware"
+      ]
+    },
+    "event_time_utc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "(Z|[+]00:00)$"
+    },
+    "action": {
+      "enum": [
+        "inspection",
+        "stop"
+      ]
+    },
+    "scenario": {
+      "enum": [
+        "normal",
+        "vibration",
+        "overheating",
+        "load",
+        "missing",
+        "invalid",
+        "offline",
+        "obstacle"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "site_id",
+    "robot_id",
+    "asset_id",
+    "inspection_id",
+    "source_mode",
+    "event_time_utc",
+    "action",
+    "scenario"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
