@@ -2,10 +2,13 @@ import hashlib
 import json
 import os
 import re
+import signal
 import sqlite3
 import threading
 import time
+from pathlib import Path
 
+import psutil
 from flask import Flask, Response, g, render_template, request
 from jsonschema import ValidationError
 from waitress import serve
@@ -38,6 +41,26 @@ def create_app(service=None):
 
     active = protect(app, db)
     db.prune(int(os.getenv("PM_RETENTION_DAYS", "0")))
+
+    app.extensions["inspection"] = service
+
+    @app.get("/api/v1/metrics")
+    def metrics():
+        process = psutil.Process()
+        times = process.cpu_times()
+        size = 0
+        if not db.pg:
+            for suffix in ("", "-wal", "-shm"):
+                try:
+                    size += Path(str(db.path) + suffix).stat().st_size
+                except FileNotFoundError:
+                    pass
+        return dict(
+            service.health(),
+            cpu_seconds=times.user + times.system,
+            rss=process.memory_info().rss,
+            db_bytes=size if not db.pg else None,
+        )
 
     @app.get("/api/v1/ready")
     def ready():
@@ -171,4 +194,17 @@ def create_app(service=None):
 
 
 if __name__ == "__main__":
-    serve(create_app(), host="127.0.0.1", port=8080, threads=12)
+    app = create_app()
+    service = app.extensions["inspection"]
+
+    def shutdown(*args):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, shutdown)
+    try:
+        serve(app, host=os.getenv("PM_BIND", "127.0.0.1"), port=8080, threads=12)
+    finally:
+        if service.active:
+            service.request("normal", "stop", "interrupted")
+        service.bus.client.disconnect()
+        service.bus.client.loop_stop()

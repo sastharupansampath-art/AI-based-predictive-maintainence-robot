@@ -1,4 +1,5 @@
 import logging
+import signal
 import threading
 import time
 from collections import deque
@@ -121,8 +122,16 @@ class Gateway:
 
     def serve(self):
         self.bus.start()
-        while True:
-            if not self.bus.client.is_connected():
-                self.stop.set()
-            self.bus.state(self.reported)
-            time.sleep(0.5)
+        ending = threading.Event()
+        if threading.current_thread() is threading.main_thread():
+            signal.signal(signal.SIGTERM, lambda *_: ending.set())
+        try:
+            while not ending.wait(0.5):
+                if not self.bus.client.is_connected():
+                    self.stop.set()
+                self.bus.state(self.reported)
+        finally:
+            self.stop.set()
+            self.bus.state("offline")
+            self.bus.client.disconnect()
+            self.bus.client.loop_stop()

@@ -94,3 +94,51 @@ def test_viewer(client):
     h["Authorization"] = "Bearer " + token
     assert client.get("/api/v1/ready", headers=h).status_code == 200
     assert client.post("/api/v1/stop", headers=h).status_code == 403
+
+
+def test_security_and_database_failure(client, tmp_path, caplog):
+    s = client.application.extensions["inspection"]
+    secret = "OPERATOR" * 5
+    h = {"X-PM": "1"}
+    auth = ("operator", secret)
+    r = client.post("/api/v1/session", headers=h, auth=auth)
+    assert (
+        "HttpOnly" in r.headers["Set-Cookie"]
+        and "SameSite=Strict" in r.headers["Set-Cookie"]
+    )
+    assert client.get("/api/v1/metrics").json["rss"] > 0
+    assert (
+        client.post(
+            "/api/v1/inspections", headers=h, json={"scenario": "forbidden"}
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/api/v1/inspections", headers=h, json={"scenario": "x" * 20000}
+        ).status_code
+        == 413
+    )
+    assert (
+        client.get(
+            "/api/v1/metrics", headers={"Authorization": "Bearer invalid"}
+        ).status_code
+        == 401
+    )
+    old = s.db.path
+    s.db.path = tmp_path / "missing" / "db"
+    assert client.get("/api/v1/ready").status_code == 503
+    assert client.get("/api/v1/history").status_code == 503
+    s.db.path = old
+    assert client.get("/api/v1/ready").status_code == 200
+    with s.db.connect() as conn:
+        audit = str([tuple(row) for row in conn.execute("select * from audit")])
+    for value in (secret, r.json["token"]):
+        assert value not in caplog.text + audit
+
+
+def test_health_loss(client):
+    s = client.application.extensions["inspection"]
+    s.last -= 10
+    assert s.health()["robot"] == "offline"
+    assert s.request("normal")[1] == 409

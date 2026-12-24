@@ -37,3 +37,21 @@ def test_pg():
     finally:
         d.finish(i, "completed")
     assert Store(d.path).rows("inspections", i)[0]["status"] == "completed"
+
+
+def test_retention(tmp_path):
+    db = Store(tmp_path / "db")
+    db.start("old", "normal")
+    db.save(
+        sample("old", 0, "load", np.random.default_rng()),
+        lambda *a: {"state": "ALARM", "reasons": ["load"]},
+    )
+    db.finish("old", "completed")
+    db.start("active", "normal")
+    with db.connect() as conn:
+        conn.execute(
+            "update inspections set ended='2020-01-01' where inspection_id='old'"
+        )
+    db.prune(30)
+    assert db.rows("alerts") == db.rows("telemetry") == []
+    assert db.rows("inspections")[0]["inspection_id"] == "active"

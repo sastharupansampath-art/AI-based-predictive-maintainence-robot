@@ -16,3 +16,4 @@ The December 31 decision still needs an extended soak and a Windows 11 checkout 
 - M4 Add ROS emergency interlock and validate feedback transforms in Harmonic
 - M5 Enforce serial sequencing, diagnostics and timeout resynchronization
 - M6 Surface live status, historical assessments, quality and provenance
+- M7 Instrument sustained load, shutdown and recovery checks

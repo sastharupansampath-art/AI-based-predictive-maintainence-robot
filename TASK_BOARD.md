@@ -21,3 +21,4 @@
 - [x] M4 Add ROS emergency interlock and validate feedback transforms in Harmonic
 - [x] M5 Enforce serial sequencing, diagnostics and timeout resynchronization
 - [x] M6 Surface live status, historical assessments, quality and provenance
+- [x] M7 Instrument sustained load, shutdown and recovery checks
