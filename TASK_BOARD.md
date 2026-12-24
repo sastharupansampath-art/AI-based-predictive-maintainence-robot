@@ -18,3 +18,4 @@
 - [x] M1 Add session security, v1 endpoints and transactional PostgreSQL support
 - [x] M2 Track dead letters and disconnects, abort stale inspections
 - [x] M3 Separate training and scoring with verified artifacts and quality metadata
+- [x] M4 Add ROS emergency interlock and validate feedback transforms in Harmonic

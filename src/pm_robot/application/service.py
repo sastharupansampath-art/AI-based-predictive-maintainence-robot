@@ -85,6 +85,7 @@ class Service:
                     "sampling",
                     "offline",
                     "blocked",
+                    "emergency_stopped",
                 ):
                     self.state = d["status"]
                     self.last = time.monotonic() - (

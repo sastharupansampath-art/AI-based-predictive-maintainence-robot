@@ -32,3 +32,4 @@ scripts/check_acl.py confirmed MQTT reason 135 (Not authorized) when the API use
 - M1 17 passed including live PostgreSQL, SQLite migration and recovery, bearer revocation, rate limit and role tests.
 - M2 18 tests passed. Real Mosquitto restart interrupted the active run, then 100 messages completed.
 - M3 20 passed including ingestion, provenance and digest checks. Repeated synthetic benchmark and trained a standalone artifact.
+- M4 21 pytest checks, seven Colcon builds. Jazzy interlock held at 0.0288 m and reset. TF resolved odom to all wheels and front_laser. Real Gazebo run normal 100, injected obstacle blocked, overheating 100. Final simulated x 0.381 m, range 0.509 m.

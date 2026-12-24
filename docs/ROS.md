@@ -39,3 +39,22 @@ python3 scripts/ros_smoke.py
 ~~~
 
 The launch spawns a four-wheel rover facing a stationary box representing the test motor. /scan and /clock arrive over ros_gz_bridge. The manager requires fresh odometry and a forward scan before commanding 0.16 m/s. It approaches until the nearest return is within 0.52 m. Clearance below 0.35 m blocks sampling. Any object can produce a return. The manager cannot identify the station visually. A 350 ms drive timeout brakes stale commands. Restart Gazebo to reset position between movement demos. Subsequent inspections at the station sample in place. The obstacle scenario forces 0.2 m clearance for testing. The separate obstacle crate is off the straight route. No autonomous route planning or physical driving is implied.
+
+## Inspection interfaces
+
+|ROS interface|Contract and behavior|
+|---|---|
+|/clock|rosgraph_msgs/Clock via ros_gz_bridge from Harmonic|
+|/scan|sensor_msgs/LaserScan, front_laser, 31 forward samples at 15 Hz, 0.03–6 m|
+|/drive/cmd_vel|geometry_msgs/TwistStamped, linear x, zero on approach exit or latch|
+|/drive/odom|nav_msgs/Odometry, wheel position feedback at 30 Hz, odom to base_link|
+|/joint_states|sensor_msgs/JointState from joint_state_broadcaster for fl, fr, rl, rr|
+|/tf and /tf_static|Controller odometry plus robot_state_publisher wheel and fixed laser transforms|
+|/robot_description|std_msgs/String for spawn and state publishing|
+|/inspection/state|pm_robot_interfaces/InspectionState at 5 Hz with ID, clearance in metres and workflow status|
+|/inspection/emergency_stop|std_srvs/SetBool true latches zero command and cancels work. False resets only while idle. A new inspection is required.|
+|/controller_manager/list_controllers|controller_manager_msgs/srv/ListControllers for drive and broadcaster readiness|
+
+No custom actions. The manager runs with use_sim_time and checks arrival age using the host monotonic clock. Feedback older than 750 ms blocks approach. Four simulated encoder position interfaces feed diff_drive_controller. Wheel radius 0.065 m and separation 0.32 m are simulation values only. See pm_robot_control/config/controllers.yaml for 50 Hz update and 350 ms timeout. Xacro controllers selects that parameter file.
+
+On a freshly launched simulation with active controllers, source the environments and run python3 scripts/ros_interlock.py with PM_OPERATOR supplied. This commands actual simulated movement. The ROS stop is a software latch cleared by restarting the process. Use only on an isolated trusted ROS network. It cannot replace a hardwired power cut.

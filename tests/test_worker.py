@@ -29,3 +29,31 @@ def test_dead_letter(tmp_path, monkeypatch):
     s.active = "abc"
     s.receive("results/inspection", dict(inspection_id="abc", status="completed"))
     assert db.rows("inspections")[0]["status"] == "incomplete"
+
+
+def test_interlock(monkeypatch):
+    from pm_robot import IDENT, now
+    from pm_robot.adapters.gateway import Gateway
+
+    monkeypatch.setenv("PM_GATEWAY", "testing")
+    gateway = Gateway()
+    assert gateway.latch(True)
+    gateway.receive(
+        "commands/inspection",
+        dict(
+            IDENT,
+            inspection_id="test",
+            action="inspection",
+            scenario="normal",
+            event_time_utc=now(),
+        ),
+    )
+    assert (
+        gateway.stop.is_set()
+        and gateway.active is None
+        and gateway.reported == "emergency_stopped"
+    )
+    gateway.active = "test"
+    assert not gateway.latch(False)
+    gateway.active = None
+    assert gateway.latch(False)

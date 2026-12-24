@@ -21,9 +21,31 @@ class Gateway:
         self.active = None
         self.seen = deque(maxlen=256)
         self.stop = threading.Event()
+        self.emergency = threading.Event()
+        self.interlock = threading.RLock()
         self.bus = Bus("gateway", ["commands/+"], self.receive)
 
+    @property
+    def reported(self):
+        return "emergency_stopped" if self.emergency.is_set() else self.status
+
+    def latch(self, enable):
+        with self.interlock:
+            if enable:
+                self.emergency.set()
+                self.stop.set()
+            elif self.active:
+                return False
+            else:
+                self.emergency.clear()
+            self.bus.state(self.reported)
+            return True
+
     def receive(self, topic, d):
+        with self.interlock:
+            self.command(topic, d)
+
+    def command(self, topic, d):
         validate(d, command)
         i = d["inspection_id"]
         if topic != "commands/" + d["action"]:
@@ -32,7 +54,8 @@ class Gateway:
             if self.active == i:
                 self.stop.set()
         elif (
-            not self.active
+            not self.emergency.is_set()
+            and not self.active
             and i not in self.seen
             and (MODE == "simulation" or d["scenario"] == "normal")
         ):
@@ -94,12 +117,12 @@ class Gateway:
             self.status = "idle"
             self.active = None
             self.bus.send("results/inspection", dict(inspection_id=i, status=result))
-            self.bus.state("idle")
+            self.bus.state(self.reported)
 
     def serve(self):
         self.bus.start()
         while True:
             if not self.bus.client.is_connected():
                 self.stop.set()
-            self.bus.state(self.status)
+            self.bus.state(self.reported)
             time.sleep(0.5)

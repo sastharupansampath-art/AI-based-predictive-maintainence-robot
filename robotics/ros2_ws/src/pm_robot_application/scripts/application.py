@@ -10,6 +10,7 @@ from nav_msgs.msg import Odometry
 from pm_robot_interfaces.msg import InspectionState
 from rclpy.node import Node
 from sensor_msgs.msg import LaserScan
+from std_srvs.srv import SetBool
 
 from pm_robot import MODE
 from pm_robot.adapters.gateway import Gateway
@@ -29,14 +30,22 @@ class Manager(Node):
         self.drive = self.create_publisher(TwistStamped, "/drive/cmd_vel", 10)
         self.events = self.create_publisher(InspectionState, "/inspection/state", 10)
         self.gateway = Gateway(self)
+        self.create_service(SetBool, "/inspection/emergency_stop", self.estop)
         self.create_timer(0.2, self.state)
         threading.Thread(target=self.gateway.serve, daemon=True).start()
+
+    def estop(self, request, response):
+        response.success = self.gateway.latch(request.data)
+        if request.data:
+            self.speed(0.0)
+        response.message = self.gateway.reported
+        return response
 
     def state(self):
         self.events.publish(
             InspectionState(
                 inspection_id=self.gateway.active or "",
-                state=self.gateway.status,
+                state=self.gateway.reported,
                 clearance_m=float(self.distance),
             )
         )
@@ -58,8 +67,13 @@ class Manager(Node):
     def speed(self, value):
         cmd = TwistStamped()
         cmd.header.stamp = self.get_clock().now().to_msg()
-        cmd.twist.linear.x = value
-        self.drive.publish(cmd)
+        with self.gateway.interlock:
+            cmd.twist.linear.x = (
+                0.0
+                if self.gateway.stop.is_set() or self.gateway.emergency.is_set()
+                else value
+            )
+            self.drive.publish(cmd)
 
     def approach(self, stop, fault):
         deadline = time.monotonic() + 10
