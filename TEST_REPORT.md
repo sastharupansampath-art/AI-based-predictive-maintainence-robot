@@ -57,3 +57,4 @@ The two-hour run finished in 7,205.63 seconds. All 652 progress records matched 
 - H06 Synthetic unsigned wheel tests passed. Physical direction and geometry are unknown. Full local pytest suite and Ruff passed.
 - H07 Startup, lost MQTT, unsafe reset and stop retention tested. Hardware cutoff NOT VERIFIED. Full local pytest suite and Ruff passed.
 - H08 Synthetic station tests cover wrong range, lateral offset and obstacle. Gazebo checks delegated to hosted workflow. Full local pytest suite and Ruff passed.
+- Hosted 82f4375 failed at five-second controller switch. Delayed spawn and extended startup bounds only. Full local pytest suite and Ruff passed.

@@ -3,7 +3,7 @@ from pathlib import Path
 import xacro
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import ExecuteProcess
+from launch.actions import ExecuteProcess, TimerAction
 from launch_ros.actions import Node
 
 
@@ -56,14 +56,23 @@ def generate_launch_description():
                     "/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan",
                 ],
             ),
-            Node(
-                package="controller_manager",
-                executable="spawner",
-                arguments=[
-                    "joint_state_broadcaster",
-                    "drive",
-                    "--controller-manager-timeout",
-                    "90",
+            TimerAction(
+                period=12.0,
+                actions=[
+                    Node(
+                        package="controller_manager",
+                        executable="spawner",
+                        arguments=[
+                            "joint_state_broadcaster",
+                            "drive",
+                            "--controller-manager-timeout",
+                            "90",
+                            "--switch-timeout",
+                            "30",
+                            "--service-call-timeout",
+                            "45",
+                        ],
+                    )
                 ],
             ),
             Node(

@@ -22,7 +22,7 @@ for cls, name in [
         lambda msg, k=name: messages.update({k: msg}),
         qos_profile_sensor_data,
     )
-deadline = time.monotonic() + 30
+deadline = time.monotonic() + 75
 while time.monotonic() < deadline and len(messages) < 3:
     rclpy.spin_once(node, timeout_sec=0.5)
 assert len(messages) == 3, list(messages)
