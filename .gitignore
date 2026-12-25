@@ -11,3 +11,7 @@ log/
 *.passwd
 .rosdeps/
 .rosenv/
+*.joblib
+*.meta.json
+datasets/
+models/

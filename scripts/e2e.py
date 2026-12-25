@@ -5,17 +5,26 @@ import sys
 import time
 from urllib.request import Request, urlopen
 
+session = None
+until = 0
+
 
 def api(path, body=None):
+    global session, until
+    if path != "v1/session" and time.monotonic() > until:
+        session = api("v1/session", {})["token"]
+        until = time.monotonic() + 1600
     token = base64.b64encode(
         ("operator:" + os.environ["PM_OPERATOR"]).encode()
     ).decode()
     with urlopen(
         Request(
-            "http://127.0.0.1:8080/api/" + path,
+            f"http://127.0.0.1:{int(os.getenv('PM_HTTP_PORT', '8080'))}/api/" + path,
             json.dumps(body).encode() if body is not None else None,
             {
-                "Authorization": "Basic " + token,
+                "Authorization": "Basic " + token
+                if path == "v1/session"
+                else "Bearer " + session,
                 "Content-Type": "application/json",
                 "X-PM": "1",
             },

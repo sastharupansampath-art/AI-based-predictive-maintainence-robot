@@ -1,0 +1,10 @@
+{
+ "status":"uncalibrated",
+ "board_id":null,
+ "firmware":null,
+ "model":null,
+ "date":null,
+ "method":null,
+ "instrument":null,
+ "channels":{}
+}

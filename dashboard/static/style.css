@@ -149,7 +149,8 @@ canvas {
 .UNKNOWN {
   color: #986100;
 }
-.NORMAL {
+.NORMAL,
+.HEALTHY {
   color: #007665;
 }
 footer {
@@ -171,5 +172,27 @@ footer {
   }
   main {
     width: 94%;
+  }
+}
+#assessments {
+  max-height: 32rem;
+  overflow: auto;
+}
+#provenance {
+  font: 13px monospace;
+  overflow-wrap: anywhere;
+}
+#health.ALARM {
+  font-weight: 700;
+}
+@media (max-width: 420px) {
+  #values {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row {
+    min-width: 0;
+  }
+  #range {
+    width: 100%;
   }
 }

@@ -1,6 +1,8 @@
 #pragma once
-// Provisional. Each channel uses two logic inputs with both LOW disabled.
-constexpr int outputs[] = {13,14,16,17,18,19,25,26};
+// No traction GPIO is assigned. Leave motor power isolated.
+constexpr size_t sampleCount=24;
+constexpr unsigned sampleWindowUs=48000;
+static_assert(sampleCount>=2 && sampleCount<=128 && sampleWindowUs>=sampleCount && sampleWindowUs<200000,"window bounds");
 constexpr int encoderPins[] = {34,35,36,39};
 constexpr int triggerPin=27, echoPin=32, sdaPin=21, sclPin=22;
 constexpr float accelScale=1, tempOffset=0, currentScale=1, voltageScale=1;

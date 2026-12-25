@@ -1,0 +1,11 @@
+# Storage
+
+PM_DB defaults to robot.db. For PostgreSQL install the postgres extra and set PM_DB to a secret postgresql:// URI for a dedicated empty database. Use TLS verification outside the local host. Start one API instance. Each operation opens a short transaction. Both engines enforce uniqueness of active status, message ID and inspection sequence. Version 1 holds inspections, telemetry including JSON assessments, and alerts. Version 2 adds audit, rejected message metadata, and idempotency keys. SQLite tracks user_version and PostgreSQL tracks migrations. PM_RETENTION_DAYS defaults to 0 (keep everything). Positive values prune ended inspections and related data plus expired audit, rejection and key records on startup. Back up before enabling it.
+
+Stop the API first. Use sqlite3 robot.db ".backup 'backup.db'" then sqlite3 backup.db 'PRAGMA integrity_check'. Restore by setting PM_DB to a verified fresh copy, never overwriting a live WAL database. For PostgreSQL use pg_dump -Fc and pg_restore --exit-on-error into a new database using protected libpq connection settings. Switch PM_DB, restart, check readiness and compare inspection counts. Keep backups encrypted and separate from Git.
+
+Use Idempotency-Key on creation. Matching completed retries replay the original response. Conflicts and pending work return 409. After 30 seconds a single retry can reclaim a pending lease. Existing durable inspection IDs replay acceptance without republishing. Interrupted motion is never resumed. Pre-upgrade reservations lacking an ID return 422 for manual reconciliation. Keys expire with configured retention.
+
+The Python alternative scripts/backup.py uses SQLite's online backup API and checks integrity and foreign keys before reporting inspection count. Use a new output path for every run. Keep operational databases outside the checkout. The active database test expects PM_TEST_PG to be an expendable local PostgreSQL database and creates real inspection records there.
+
+A requests row with internal status 102 holds the reserved inspection ID in body. The created value identifies the current lease. A conditional update fences competing claimants and stale completions. The transaction closes before calling application code. A replayed 202 identifies a durable inspection. Query its status before deciding whether another inspection is needed.

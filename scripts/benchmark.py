@@ -19,6 +19,11 @@ with TemporaryDirectory() as tmp:
         ["normal"] * 300 + ["vibration", "overheating", "load"] * 100
     ):
         d = sample("bench", n, fault, rng)
+        d["sequence_number"] = n % 100
+        if n and not n % 100:
+            db.finish("bench", "completed")
+            db = Store(tmp + f"/sample{n}.db")
+            db.start("bench", "normal")
         t = perf_counter()
         a = engine(d)
         latency = perf_counter() - t
@@ -28,7 +33,7 @@ with TemporaryDirectory() as tmp:
             [
                 fault != "normal",
                 a["score"] < 0,
-                a["state"] != "NORMAL",
+                a["state"] != "HEALTHY",
                 latency * 1000,
                 (perf_counter() - t) * 1000,
             ]

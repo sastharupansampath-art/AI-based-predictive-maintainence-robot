@@ -1,0 +1,23 @@
+services:
+  broker:
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./config/mqtt:/mosquitto/config:ro
+  api:
+    build: .
+    image: pm-robot:local
+    ports: ["127.0.0.1:${PM_HTTP_PORT:-8080}:8080"]
+    environment:
+      PM_OPERATOR: ${PM_OPERATOR:?run scripts/setup.py}
+      PM_VIEWER: ${PM_VIEWER:?run scripts/setup.py}
+      PM_API: ${PM_API:?run scripts/setup.py}
+    volumes: ["records:/data"]
+    depends_on: [broker]
+  simulator:
+    image: pm-robot:local
+    command: ["python", "apps/simulator.py"]
+    environment:
+      PM_GATEWAY: ${PM_GATEWAY:?run scripts/setup.py}
+    depends_on: [api]
+volumes:
+  records: {}

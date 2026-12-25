@@ -1,0 +1,25 @@
+[Unit]
+Description=Inspection robot hardware
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=pmrobot
+Group=pmrobot
+SupplementaryGroups=dialout
+WorkingDirectory=/opt/pm-robot
+EnvironmentFile=/etc/pm-robot/hardware.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/pm-robot/.venv/bin/python apps/hardware.py
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=12
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

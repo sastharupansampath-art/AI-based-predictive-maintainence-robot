@@ -11,15 +11,45 @@ with sync_playwright() as p:
     )
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto("http://127.0.0.1:8080")
+    page.goto(f"http://127.0.0.1:{int(os.getenv('PM_HTTP_PORT', '8080'))}")
     page.wait_for_selector("#values article")
+    assert "valid" in page.locator("#provenance").inner_text()
+    page.set_viewport_size({"width": 390, "height": 820})
     page.locator("#start").click()
     page.wait_for_selector("#stop:enabled")
     page.locator("#stop").click()
     page.wait_for_selector("#start:enabled")
+    page.select_option("#scenario", "overheating")
+    with page.expect_response(
+        lambda r: r.url.endswith("/api/v1/inspections") and r.request.method == "POST"
+    ) as response:
+        page.locator("#start").click()
+    job = response.value.json()["inspection_id"]
+    page.wait_for_selector("#stop:enabled")
+    page.wait_for_function(
+        """() => document.querySelector('#condition').className==='ALARM' && document.querySelector('#provenance').textContent.includes('Live')"""
+    )
+    page.wait_for_selector("#start:enabled")
+    page.locator('a[href="#reports"]').click()
+    page.wait_for_selector(f'a[download="{job}.json"]')
+    report = page.evaluate(
+        "async id => (await fetch('/api/v1/reports/'+id)).json()", job
+    )
+    assert (
+        report["inspection"]["status"] == "completed" and len(report["readings"]) == 100
+    )
+    assert report["alerts"][0]["severity"] == "ALARM"
+    page.locator('a[href="#alerts"]').click()
+    page.locator("#log button").first.click()
+    page.wait_for_function(
+        """() => document.querySelector('#log .entry').textContent.includes('Acknowledged')"""
+    )
     for link in page.locator("nav a").all():
         link.click()
         assert page.locator("section:visible").count()
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     assert not errors, errors
-    print("Browser start, stop and six views passed")
+    print(
+        "Browser start, stop, live alarm, report, acknowledgement and six views passed"
+    )
     browser.close()

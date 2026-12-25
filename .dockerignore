@@ -1,0 +1,12 @@
+*
+!src/
+!apps/
+!dashboard/
+!config/
+!contracts/
+!pyproject.toml
+!deploy/constraints.txt
+config/mqtt/
+**/__pycache__/
+**/*.egg-info/
+**/*.passwd

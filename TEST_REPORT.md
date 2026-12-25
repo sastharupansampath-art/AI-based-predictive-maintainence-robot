@@ -25,3 +25,45 @@ scripts/check_acl.py confirmed MQTT reason 135 (Not authorized) when the API use
 - Python 3.12.14 on Linux, 13 Pytest tests passed. Ruff and pip check passed. Includes drivetrain interface consistency, v1 quality, order and duplicate handling, role restrictions, persistence, assessment and serial integrity.
 - Demo supervisor tested using an editable installation. Six consecutive simulated inspections completed in 66.6 seconds with 600 total telemetry records. This short run does not establish multi-hour reliability.
 - Windows 11, the GitHub-hosted PR workflow, real electrical sensing and motor movement were not verified. No industrial certification or accuracy claim.
+
+## Engineering follow-up
+
+- M0 baseline 13 passed on Linux.
+- M1 17 passed including live PostgreSQL, SQLite migration and recovery, bearer revocation, rate limit and role tests.
+- M2 18 tests passed. Real Mosquitto restart interrupted the active run, then 100 messages completed.
+- M3 20 passed including ingestion, provenance and digest checks. Repeated synthetic benchmark and trained a standalone artifact.
+- M4 21 pytest checks, seven Colcon builds. Jazzy interlock held at 0.0288 m and reset. TF resolved odom to all wheels and front_laser. Real Gazebo run normal 100, injected obstacle blocked, overheating 100. Final simulated x 0.381 m, range 0.509 m.
+- M5 ESP32 Arduino build passed, flash 312665 bytes and RAM 22612 bytes. Pseudo-terminal unplug exposed termios failure, now normalized. 22 tests passed. Physical hardware NOT VERIFIED.
+- M6 22 tests and Chromium six-view mobile-width verification passed. 26 DOM changes measured at 215 ms p95.
+- M7 25 tests passed including database failure recovery, redaction, stale heartbeat and retention. A separate 7200-second run started. See final evidence below.
+
+### Deployment evidence
+
+- Fresh Linux checkout using deploy/install.sh and Python 3.12 passed 25 tests and skipped the optional PostgreSQL test. The full test environment ran all 26 against a local PostgreSQL server and SQLite. Ruff passed.
+- Docker build failed to validate the environment proxy certificate initially. With the trusted bundle supplied as a temporary BuildKit secret, the clean image built successfully. The API ran as UID 10001 and the application directory excluded .env and the broker credential file. Isolated Compose on loopback port 8088 ran all eight scenarios and Chromium start/stop with all six views. Compose services were then shut down.
+- A disposable Mosquitto listener negotiated TLS 1.3 and authenticated the API account. Default untrusted verification rejected the test certificate. No remote proxy or site certificate was installed.
+- An online SQLite snapshot and a restore to a fresh file passed integrity and foreign-key checks with 22 matching inspection records. Do not infer PostgreSQL disaster recovery from this SQLite test.
+- Windows, Raspberry Pi, actual wiring, battery, driver, encoder direction, physical emergency stop and real motor data remain NOT VERIFIED.
+- M8 clean install and isolated Compose checks documented above. Physical hardware NOT VERIFIED.
+
+### Extended simulation acceptance
+
+The two-hour run finished in 7,205.63 seconds. All 652 progress records matched the expected cumulative delivery count and reported zero failed inspections, MQTT errors or reconnects. A separate read-only SQLite check found 65,200 distinct message IDs, exactly 100 sequence numbers from 0 to 99 per inspection, 163 completed runs per scenario and no rejected rows. SQLite integrity_check returned ok and foreign_key_check returned no rows. API and simulator error logs were empty during acquisition. See PERFORMANCE_REPORT.md for resource measurements. Physical hardware remains NOT VERIFIED.
+- H01 Both engines reproduced abandoned pending status, not nested lock. Tested concurrent requests, rollback, failures and restart. Full local pytest suite and Ruff passed.
+- H02 Workflow YAML and ROS shell syntax validated locally. Hosted results tracked separately. Full local pytest suite and Ruff passed.
+- H03 Cross-downloaded five ARM-compatible dependencies and ran x86 dependency smoke. Pi and actual units NOT VERIFIED. Full local pytest suite and Ruff passed.
+- H04 ESP32 compilation and synthetic propagation tests. Timing and sensor calibration NOT VERIFIED. Full local pytest suite and Ruff passed.
+- H05 Mock sequence, CRC, timeout, directions and Gazebo conversion tested without traction. Full local pytest suite and Ruff passed.
+- H06 Synthetic unsigned wheel tests passed. Physical direction and geometry are unknown. Full local pytest suite and Ruff passed.
+- H07 Startup, lost MQTT, unsafe reset and stop retention tested. Hardware cutoff NOT VERIFIED. Full local pytest suite and Ruff passed.
+- H08 Synthetic station tests cover wrong range, lateral offset and obstacle. Gazebo checks delegated to hosted workflow. Full local pytest suite and Ruff passed.
+- Hosted 82f4375 failed at five-second controller switch. Delayed spawn and extended startup bounds only. Full local pytest suite and Ruff passed.
+- H09 Synthetic split, duplicate rejection and uncalibrated UNKNOWN tested. No field accuracy claim. Full local pytest suite and Ruff passed.
+- H10 Reference residual and timing fixture, invalid bounds and fail-closed assessment tested. Field coefficients unavailable. Full local pytest suite and Ruff passed.
+- H11 Chromium controls and six mobile-width views passed. Full local pytest suite and Ruff passed.
+
+### Hosted controller investigation
+
+The first hosted run on 82f4375 failed to activate joint_state_broadcaster before its five-second timeout. On 08b1d73 all five jobs passed in [run 51738163425](https://github.com/sastharupansampath-art/AI-based-predictive-maintainence-robot/actions/runs/51738163425). The ROS log confirmed seven built packages, front_laser, interlock odometry from approximately zero to 0.032 m, normal 100, obstacle blocked 0 and overheating 100. These are simulated measurements. A later revision must be checked by its own SHA.
+- H12 All 39 local tests passed. Fixed relative report URL in browser check. All eight scenarios, alert acknowledgement, report, six views and recovery passed. Late results after intentional stops were rejected. Full local pytest suite and Ruff passed.
+- H13 Parsed OpenAPI YAML and reviewed the demo and bench procedures. Verify hosted jobs against the release SHA in Actions. Hardware tests remain outstanding. Full local pytest suite and Ruff passed.

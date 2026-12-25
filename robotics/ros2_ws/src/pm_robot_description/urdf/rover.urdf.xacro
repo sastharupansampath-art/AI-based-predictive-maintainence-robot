@@ -32,9 +32,13 @@
       <parameters>$(arg controllers)</parameters>
     </plugin>
   </gazebo>
+  <link name="front_laser"/>
+  <joint name="laser_mount" type="fixed">
+    <parent link="base_link"/><child link="front_laser"/><origin xyz=".21 0 .04"/>
+  </joint>
   <gazebo reference="base_link">
     <sensor name="front" type="gpu_lidar">
-      <pose>.21 0 .04 0 0 0</pose><topic>/scan</topic><update_rate>15</update_rate><always_on>true</always_on>
+      <pose>.21 0 .04 0 0 0</pose><gz_frame_id>front_laser</gz_frame_id><topic>/scan</topic><update_rate>15</update_rate><always_on>true</always_on>
       <lidar><scan><horizontal><samples>31</samples><resolution>1</resolution><min_angle>-.26</min_angle><max_angle>.26</max_angle></horizontal></scan>
       <range><min>.03</min><max>6</max><resolution>.01</resolution></range></lidar>
     </sensor>

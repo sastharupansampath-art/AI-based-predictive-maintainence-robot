@@ -5,4 +5,36 @@ GitHub main 7c29a61 contained only the title in README.md. No architecture confl
 
 Development contains the working inspection path through the functional simulator and a separately exercised Gazebo gateway. The dashboard, MQTT recovery, SQLite history and synthetic assessment work together. The ESP32 target compiles and is deliberately restricted to stationary sensing. Use README.md for launch instructions and TEST_REPORT.md for observed results.
 
-The December 31 decision still needs an extended soak and a Windows 11 checkout check. Physical integration remains gated on parts, instrumentation and safety validation. The project has no validated diagnosis, remaining-life estimate or autonomous physical motion. The February 10 demo should show the simulated inspection, alarm, obstacle stop and recovery first.
+The two-hour simulation soak passed. A clean Windows 11 checkout check remains open. Physical integration remains gated on parts, instrumentation and safety validation. The project has no validated diagnosis, remaining-life estimate or autonomous physical motion. The February 10 demo should show the simulated inspection, alarm, obstacle stop and recovery first.
+
+## Engineering follow-up
+
+- M0 Audit the existing simulation candidate
+- M1 Add session security, v1 endpoints and transactional PostgreSQL support
+- M2 Track dead letters and disconnects, abort stale inspections
+- M3 Separate training and scoring with verified artifacts and quality metadata
+- M4 Add ROS emergency interlock and validate feedback transforms in Harmonic
+- M5 Enforce serial sequencing, diagnostics and timeout resynchronization
+- M6 Surface live status, historical assessments, quality and provenance
+- M7 Instrument sustained load, shutdown and recovery checks
+
+The optional PostgreSQL repository, local Docker stack and Linux installer were exercised. The software stop is independent of human safety hardware. New firmware requires matching host sequencing. Do not flash or enable motors without the bench checklist. See TEST_REPORT.md for the current evidence and limitations.
+- M8 Add tested Linux and Docker installs, backup tooling and platform runbooks
+
+## Simulation acceptance
+
+The two-hour reliability test completed 652 inspections and stored all 65,200 readings. The simulation candidate passed the local software checks in TEST_REPORT.md. Windows, site TLS deployment, Raspberry Pi and physical equipment remain unverified. Keep traction disabled.
+- H01 Recover inspection reservations without repeating commands
+- H02 Verify development revisions with five independent CI jobs
+- H03 Prepare unprivileged ARM64 deployment profiles and smoke checks
+- H04 Propagate timed sensor diagnostics and remove provisional traction outputs
+- H05 Add fail-closed mock and Gazebo drive contracts
+- H06 Add uncalibrated wheel feedback and wrap-safe rotation processing
+- H07 Latch device gateways on boot and gate deliberate reset on feedback
+- H08 Verify lab station geometry and stopped wheel feedback before acquisition
+- H08 Allow controller startup after headless Gazebo initialization
+- H09 Evaluate labelled datasets using disjoint machine or run groups
+- H10 Trace raw and corrected channels to explicit calibration records
+- H11 Distinguish gateway, board, latch and sensor state on the dashboard
+- H12 Exercise restart, serial faults and integrated browser acceptance
+- H13 Document release evidence and physical acceptance gates

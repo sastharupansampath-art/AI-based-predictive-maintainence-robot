@@ -2,3 +2,13 @@ hz: 10
 samples: 100
 qos: 1
 mode: hardware
+traction: disabled
+driver_model: null
+safety_review: null
+encoders:
+  resolution: null
+  gear_ratio: null
+  radius_m: null
+  max_ticks_s: null
+  separation_m: null
+  direction_verified: false
