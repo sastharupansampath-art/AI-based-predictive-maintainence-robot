@@ -1,4 +1,5 @@
 import logging
+import os
 import signal
 import threading
 import time
@@ -151,7 +152,18 @@ class Gateway:
                     self.latch(False)
                 if MODE == "hardware" and not self.device.port.is_open:
                     raise ConnectionError("serial port lost")
-                self.bus.state(self.reported)
+                info = {}
+                if MODE == "hardware":
+                    info["pi"] = os.getenv("PM_GATEWAY_KIND") == "pi"
+                    info["serial"] = (
+                        "recent"
+                        if self.device.connected
+                        and time.monotonic() - self.device.reply_time < 2
+                        else "stale"
+                        if self.device.connected
+                        else "unconfirmed"
+                    )
+                self.bus.state(self.reported, **info)
         finally:
             self.stop.set()
             if MODE == "hardware":

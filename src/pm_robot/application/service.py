@@ -18,6 +18,8 @@ class Service:
         self.engine = Engine()
         self.state = "offline"
         self.last = 0
+        self.serial = "unknown"
+        self.pi = False
         self.lock = threading.RLock()
         self.active = None
         for row in db.rows("inspections", limit=1):
@@ -25,8 +27,16 @@ class Service:
                 db.finish(row["inspection_id"], "interrupted")
 
     def health(self):
+        online = (
+            self.bus.client.is_connected()
+            and time.monotonic() - self.last < 4
+            and self.state != "offline"
+        )
         return dict(
             mode=MODE,
+            pi=("connected" if online else "offline") if self.pi else "unreported",
+            serial=self.serial if online else "unknown",
+            motor="unassigned" if MODE == "hardware" else "simulated",
             delivered=getattr(self.bus, "delivered", 0),
             errors=getattr(self.bus, "errors", 0),
             reconnects=max(0, getattr(self.bus, "connections", 1) - 1),
@@ -99,6 +109,13 @@ class Service:
                     "emergency_stopped",
                 ):
                     self.state = d["status"]
+                    if MODE == "hardware":
+                        self.pi = d.get("pi", self.pi) is True
+                        self.serial = (
+                            d.get("serial", "unknown")
+                            if d.get("serial") in ("recent", "stale", "unconfirmed")
+                            else "unknown"
+                        )
                     self.last = time.monotonic() - (
                         age if self.state != "offline" else 0
                     )

@@ -55,11 +55,33 @@ el("start").onclick = () =>
 el("stop").onclick = () => action("stop");
 function latest(d, h) {
   const fresh =
+    h.mode === d.source_mode &&
     h.active === d.inspection_id &&
     h.broker &&
     h.robot === "sampling" &&
     Date.now() - Date.parse(d.event_time_utc) < 4000;
   const aInfo = d.assessment;
+  const diag = d.diagnostics || {};
+  const age = Math.max(
+    0,
+    Math.floor((Date.now() - Date.parse(d.event_time_utc)) / 1000),
+  );
+  el("diagnostics").textContent = [
+    d.source_mode === "simulation"
+      ? "Simulation"
+      : "Hardware · " + (diag.calibration || "uncalibrated"),
+    (age >= 4 ? "Stale · " : "") + age + " s ago",
+    "Encoders " + (diag.ticks?.join(" / ") || "unreported"),
+    diag.span_us
+      ? (((diag.samples - 1) * 1e6) / diag.span_us).toFixed(1) + " Hz polling"
+      : "Timing unreported",
+    diag.firmware || "",
+    diag.host_errors == null
+      ? ""
+      : "Serial errors " + (diag.host_errors + (diag.rx_errors || 0)),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   el("provenance").textContent = [
     fresh ? "Live" : "Historical",
     aInfo.model,
@@ -234,6 +256,7 @@ async function connect() {
   let active;
   stream.onerror = () => {
     el("health").textContent = "Disconnected · Reconnecting…";
+    el("devices").textContent = "Link lost · Device state unknown";
     el("provenance").textContent = "Historical · Connection lost";
     el("condition").textContent = "UNKNOWN · Signal unavailable";
     el("start").disabled = true;
@@ -251,6 +274,17 @@ async function connect() {
           : "connected · " + h.robot);
     el("health").className =
       h.robot === "emergency_stopped" || h.robot === "offline" ? "ALARM" : "";
+    el("devices").textContent = [
+      "Pi " + h.pi,
+      "ESP32 " + h.serial,
+      "Drive " + h.motor,
+      "Software latch " +
+        (h.robot === "offline"
+          ? "unknown"
+          : h.robot === "emergency_stopped"
+            ? "active"
+            : "clear"),
+    ].join(" · ");
     el("scenario").disabled = h.mode === "hardware" || !!h.active;
     el("start").disabled = !!h.active || !h.broker || h.robot !== "idle";
     el("stop").disabled = !h.active;

@@ -60,3 +60,4 @@ The two-hour run finished in 7,205.63 seconds. All 652 progress records matched 
 - Hosted 82f4375 failed at five-second controller switch. Delayed spawn and extended startup bounds only. Full local pytest suite and Ruff passed.
 - H09 Synthetic split, duplicate rejection and uncalibrated UNKNOWN tested. No field accuracy claim. Full local pytest suite and Ruff passed.
 - H10 Reference residual and timing fixture, invalid bounds and fail-closed assessment tested. Field coefficients unavailable. Full local pytest suite and Ruff passed.
+- H11 Chromium controls and six mobile-width views passed. Full local pytest suite and Ruff passed.

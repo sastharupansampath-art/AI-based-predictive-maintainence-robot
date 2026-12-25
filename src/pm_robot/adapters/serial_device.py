@@ -2,6 +2,7 @@ import json
 import math
 import os
 import secrets
+import time
 from binascii import crc_hqx
 
 import serial
@@ -47,6 +48,7 @@ class Bench:
         self.feedback = None
         self.errors = 0
         self.connected = False
+        self.reply_time = 0
         self.diagnostics = {}
         self.port = serial.Serial(
             os.environ["PM_SERIAL"], 115200, timeout=0.4, write_timeout=0.2
@@ -56,6 +58,7 @@ class Bench:
         try:
             result = self._exchange(action)
             self.connected = True
+            self.reply_time = time.monotonic()
             return result
         except (ValueError, OSError, serial.SerialException):
             self.errors += 1

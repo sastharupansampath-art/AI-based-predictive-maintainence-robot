@@ -88,5 +88,5 @@ class Bus:
             == 0
         )
 
-    def state(self, status):
-        self.send("state", dict(status=status, mode=MODE, time=now()))
+    def state(self, status, **info):
+        self.send("state", dict(status=status, mode=MODE, time=now(), **info))
