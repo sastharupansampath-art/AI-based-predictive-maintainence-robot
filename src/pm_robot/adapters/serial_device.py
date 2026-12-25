@@ -20,7 +20,7 @@ def frame(data: dict) -> bytes:
     return payload + b"*%04X\n" % crc_hqx(payload, 65535)
 
 
-def decode(line: bytes, seq: int) -> dict:
+def decode(line: bytes, seq: int, *, version=1) -> dict:
     data, sep, checksum = line.partition(b"*")
     if len(line) > 512 or not sep or checksum != b"%04X\n" % crc_hqx(data, 65535):
         raise ValueError("serial CRC")
@@ -29,7 +29,7 @@ def decode(line: bytes, seq: int) -> dict:
         not isinstance(msg, dict)
         or type(msg.get("v")) is not int
         or type(msg.get("seq")) is not int
-        or msg.get("v") != 1
+        or msg.get("v") != version
         or msg.get("seq") != seq
     ):
         raise ValueError("unexpected reply")

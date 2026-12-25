@@ -24,3 +24,7 @@ IDENT = dict(
 
 def now():
     return datetime.now(UTC).isoformat()
+
+
+if MODE == "hardware" and CFG.get("traction") != "disabled":
+    raise RuntimeError("no physical driver supported")

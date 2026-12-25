@@ -1,0 +1,7 @@
+# Drive contract
+
+Only MockDrive and GazeboDrive exist. Signed left and right tangential speeds in m/s apply to front and rear on each side. The mock bounds commands to ±1 for tests only. Stop commands zero speed. Disable also removes permission. Emergency latches until a deliberate local reset with hazards clear. Poll the watchdog even when no messages arrive. Gazebo converts side speeds to Twist using the configured simulated track. The independent controller timeout remains necessary if the process dies.
+
+Prototype v2 mock frames reuse the USB CRC and LF framing. The object contains v=2, seq starting at zero modulo 2^32, sent_ms in the mock shared monotonic clock, and cmd enable, disable, drive, heartbeat, stop or emergency. Drive requires left and right. Invalid frames latch. Heartbeats cannot restore expired permission. Unsynchronized devices require a reviewed clock or challenge protocol before implementation. v2 is deliberately unsupported on the ESP32. Firmware v1 accepts only STOP and SAMPLE. No configuration enables traction.
+
+Before a physical driver can be developed, sign off GPIO routing, exact driver model, enable polarity and full truth table, motor stall current versus continuous and peak ratings, battery voltage, regulated logic, common ground, independent normally disabled enable circuit and physical emergency circuit. Boot and brownout must remain safe without software. No motor wiring is approved.
