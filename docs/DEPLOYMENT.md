@@ -47,3 +47,4 @@ See [Database](DATABASE.md) for schema and PostgreSQL. For SQLite use python scr
 |Gazebo no motion|Check /clock, /scan, /drive/odom and controllers. Remove the hazard before resetting the latch.|
 
 Run python scripts/tls_check.py with PM_API loaded to test the broker template on a disposable local port. It generates a temporary test certificate and checks that ordinary untrusted connections fail. It does not install a site certificate.
+CI evaluates development pushes, PR merge revisions targeting development and manual dispatch. Five jobs cover Python, temporary PostgreSQL, headless Jazzy, ESP32 and Docker. Only a successful run on the matching SHA is CI evidence.
