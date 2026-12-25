@@ -276,6 +276,33 @@
         },
         "echo_timeout": {
           "type": "boolean"
+        },
+        "calibration": {
+          "enum": [
+            "verified",
+            "uncalibrated"
+          ]
+        },
+        "board_id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "record": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "raw": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -1000,
+            "maximum": 10000
+          }
         }
       }
     }

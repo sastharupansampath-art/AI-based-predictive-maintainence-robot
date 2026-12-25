@@ -66,3 +66,23 @@ def test_unverified():
     d = sample("test", 0, "normal", np.random.default_rng(4))
     d["source_mode"] = "hardware"
     assert Engine()(d)["state"] == "UNKNOWN"
+
+
+def test_review(monkeypatch):
+    from pm_robot.domain.calibration import apply
+    from pm_robot.domain.contracts import FIELDS, packet
+    from scripts.calibrate import inspect
+
+    d = packet("t", 0, [1, 2, 30, 1, 7, 0.5])
+    d["diagnostics"] = {"samples": 24, "span_us": 46000, "firmware": "fixture"}
+    report = inspect(d, {"temperature": 29})
+    assert report["hz"] == 500 and report["channels"]["temperature"]["difference"] == 1
+    monkeypatch.setenv("PM_BOARD_ID", "fixture")
+    config = dict(
+        board_id="fixture",
+        status="verified",
+        firmware="fixture",
+        channels={k: dict(gain=1, offset=0, min=0, max=10) for k in FIELDS},
+    )
+    apply(d, config, "0" * 64)
+    assert d["measurements"]["temperature"]["quality"] == "invalid"

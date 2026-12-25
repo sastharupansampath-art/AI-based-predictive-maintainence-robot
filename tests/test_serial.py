@@ -67,6 +67,9 @@ def test_diagnostics():
     from pm_robot.domain.contracts import telemetry
 
     board = Bench.__new__(Bench)
+    from pm_robot.domain.calibration import record
+
+    board.calibration = record()
     board.diagnostics = {
         "ticks": [0, 2**32 - 1, 5, 3],
         "missing": 1,

@@ -34,3 +34,4 @@
 - [x] H08 Verify lab station geometry and stopped wheel feedback before acquisition
 - [x] H08 Allow controller startup after headless Gazebo initialization
 - [x] H09 Evaluate labelled datasets using disjoint machine or run groups
+- [x] H10 Trace raw and corrected channels to explicit calibration records

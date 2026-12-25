@@ -3,6 +3,7 @@ import yaml
 
 from pm_robot import ROOT
 
+from .calibration import record
 from .contracts import FIELDS
 from .model import load
 
@@ -11,6 +12,7 @@ class Engine:
     version = "if-synthetic-1"
 
     def __init__(self):
+        self.calibration, self.digest = record()
         self.limits = yaml.safe_load((ROOT / "config/thresholds.yaml").read_text())
         self.model, self.metadata = load()
         self.version = self.metadata["version"]
@@ -34,8 +36,19 @@ class Engine:
             score=None,
         )
         if d.get("source_mode") == "hardware":
-            result["reasons"].append("hardware calibration unverified")
-            return result
+            diag = d.get("diagnostics", {})
+            c = self.calibration
+            if not (
+                c["status"] == "verified"
+                and diag.get("record") == self.digest
+                and diag.get("calibration") == "verified"
+                and diag.get("board_id") == c["board_id"]
+                and diag.get("firmware") == c["firmware"]
+                and c["model"] == self.version
+                and self.metadata["source"] == "labelled"
+            ):
+                result["reasons"].append("hardware calibration or model unverified")
+                return result
         if bad:
             return result
         values = {k: m[k]["value"] for k in FIELDS[:-1]}

@@ -6,6 +6,7 @@ from binascii import crc_hqx
 
 import serial
 
+from pm_robot.domain.calibration import apply, record
 from pm_robot.domain.contracts import packet
 
 PORT_ERRORS = (OSError,)
@@ -40,6 +41,7 @@ class Bench:
     """Stationary inspection only. No drive commands."""
 
     def __init__(self):
+        self.calibration = record()
         self.seq = secrets.randbits(32)
         self.ticks = None
         self.feedback = None
@@ -135,4 +137,5 @@ class Bench:
                 m.update(quality="invalid", value=None)
             elif msg.get("missing", 0) & bit:
                 m.update(quality="missing", value=None)
+        apply(p, *self.calibration)
         return p
