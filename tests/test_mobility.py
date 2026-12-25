@@ -40,3 +40,26 @@ def test_sim():
     assert events[-1] == (0.0, 1.0)
     d.disable()
     assert events[-1] == (0.0, 0.0)
+
+
+def test_wrap():
+    from math import pi
+
+    from pm_robot.domain.encoder import Wheels
+
+    w = Wheels(10, 2, 0.1, 100)
+    a = [2**32 - 2, 0, 0, 0]
+    assert w.update(a, 0.0, 0.0) is None
+    a[0] = 1
+    f = w.update(a, 0.1, 0.1)
+    assert f["rotation_rad"][0] == pytest.approx(0.3 * pi)
+    assert f["speed_m_s"][0] == pytest.approx(0.3 * pi)
+    for counts, t, now in [
+        ([0] * 4, 0.2, 0.2),
+        ([1] * 4, 0.3, 2.0),
+        ([-1] * 4, 0.3, 0.3),
+    ]:
+        with pytest.raises(ValueError):
+            w.update(counts, t, now)
+    with pytest.raises(ValueError):
+        Wheels(None, None, None, None)

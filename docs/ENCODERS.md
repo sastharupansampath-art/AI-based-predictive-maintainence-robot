@@ -1,0 +1,5 @@
+# Encoder calibration
+
+Keep traction isolated. Hand-turn one wheel at a time and map the four inputs to physical wheels. Count rising edges over multiple known shaft revolutions in both directions. Set resolution to edges per encoder revolution, gear_ratio to encoder revolutions per wheel revolution (one for a wheel-mounted encoder), radius_m to measured loaded rolling radius and max_ticks_s to an independently verified bound. Repeat with reference timing. Confirm wrap through 2^32 and restart after a reset. Sampling uses host receipt time, which includes USB jitter.
+
+The ROS hardware gateway publishes /inspection/ticks in configured pin order. /inspection/wheel_speeds publishes unsigned magnitudes in m/s only after calibration. Position increments are counts × 2π divided by resolution and gear ratio. Gaps above 500 ms reset the baseline. One channel cannot establish direction. No physical pose or TF is published. A future signed differential model requires verified left and right pairing, effective track width and slip tests. Gazebo retains separate wheel geometry and feedback.

@@ -42,6 +42,7 @@ class Bench:
     def __init__(self):
         self.seq = secrets.randbits(32)
         self.ticks = None
+        self.feedback = None
         self.errors = 0
         self.connected = False
         self.diagnostics = {}
@@ -100,6 +101,8 @@ class Bench:
             if type(msg.get("ms")) is not int or not 0 < msg["ms"] <= 300:
                 raise ValueError("bad window")
             self.ticks = ticks
+            if self.feedback:
+                self.feedback(ticks)
             self.diagnostics = {
                 k: msg[k]
                 for k in "missing invalid reset ticks ms samples span_us jitter_us firmware echo_timeout rx_errors".split()

@@ -54,3 +54,4 @@ The two-hour run finished in 7,205.63 seconds. All 652 progress records matched 
 - H03 Cross-downloaded five ARM-compatible dependencies and ran x86 dependency smoke. Pi and actual units NOT VERIFIED. Full local pytest suite and Ruff passed.
 - H04 ESP32 compilation and synthetic propagation tests. Timing and sensor calibration NOT VERIFIED. Full local pytest suite and Ruff passed.
 - H05 Mock sequence, CRC, timeout, directions and Gazebo conversion tested without traction. Full local pytest suite and Ruff passed.
+- H06 Synthetic unsigned wheel tests passed. Physical direction and geometry are unknown. Full local pytest suite and Ruff passed.
