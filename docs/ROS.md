@@ -34,6 +34,7 @@ source /opt/ros/jazzy/setup.bash
 source robotics/ros2_ws/install/setup.bash
 python3 scripts/ros_smoke.py
 set -a; . ./.env; set +a
+python3 scripts/ros_interlock.py  # fresh lab only, commands simulated movement
 .venv/bin/python scripts/e2e.py normal obstacle overheating
 python3 scripts/ros_smoke.py
 ~~~

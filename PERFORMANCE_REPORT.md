@@ -46,3 +46,7 @@ The Linux functional simulator ran against an isolated SQLite database with the 
 | SQLite file growth including WAL and shared memory | 95,887,360 bytes |
 
 CPU and RSS cover the API process only. RSS was sampled after each inspection, so brief peaks may be higher. The run did not inject broker outages. Recovery was exercised separately. Results apply to this synthetic workload only.
+
+## Hardening evidence boundary
+
+The earlier two-hour soak (652 inspections, 65,200 readings) is retained as the baseline. The hardening regression exercised six simultaneous HTTP clients and a separate eight-scenario demo. Neither measures sustained throughput on the new revision. The nominal 500 Hz firmware sampling schedule still requires timing and sensor bandwidth measurements. Pi resource use and physical stopping distance remain unmeasured.

@@ -77,3 +77,9 @@ The dashboard uses /api/v1. The original routes still accept the same login. New
 Use scripts/soak.py on a dedicated default SQLite simulation. PM_TEST_PG may point to an isolated PostgreSQL test database with the postgres extra installed. Never aim tests at operating equipment. New versions of the host and firmware must be installed together for serial sequence synchronization.
 
 The Robot view distinguishes a gateway reporting PM_GATEWAY_KIND=pi from an ESP32 reply observed within two seconds. Stale or unconfirmed serial status never implies a live board. Unassigned means no physical drive interface is compiled. Signal diagnostics show source, age, calibration, encoder counts, timing and serial errors where supplied. A software latch indicator cannot measure a physical emergency circuit.
+
+## Integration handover
+
+Start with the [isolated demo and acceptance checklist](docs/ACCEPTANCE.md). For simulated motion use the [Jazzy lab](docs/ROS.md) including its deliberate latch reset. Compare the [test history](TEST_REPORT.md) with the [Actions run](https://github.com/sastharupansampath-art/AI-based-predictive-maintainence-robot/actions) for the exact development commit.
+
+Before connecting equipment review [Pi deployment](docs/PI.md), [ESP32 protocol](docs/ESP32.md), [drive interfaces](docs/MOTORS.md), [encoders](docs/ENCODERS.md), [independent cutoff](docs/SAFETY.md) and [sensor calibration](docs/CALIBRATION.md). Keep traction disconnected. Physical acceptance remains open.

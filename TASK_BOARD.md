@@ -7,7 +7,7 @@
 
 ## Open validation
 
-- [ ] Smoke-test a clean Windows 11 installation. Confirm PR CI execution.
+- [ ] Smoke-test a clean Windows 11 installation.
 - [ ] In January, identify Pi and motor/driver ratings, verify power, grounding and independent emergency stop. Check the serial protocol against a disconnected ESP32 and validate sensor calibration.
 - [ ] Before powered tests, implement and validate the selected driver enable logic, physical interlocks, encoder direction and motor cutoff on loss of serial communication.
 - [ ] Collect labelled motor data under multiple loads. Establish acceptable error rates and replace the synthetic baseline before real maintenance decisions.
@@ -37,3 +37,4 @@
 - [x] H10 Trace raw and corrected channels to explicit calibration records
 - [x] H11 Distinguish gateway, board, latch and sensor state on the dashboard
 - [x] H12 Exercise restart, serial faults and integrated browser acceptance
+- [x] H13 Document release evidence and physical acceptance gates

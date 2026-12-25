@@ -1,3 +1,16 @@
+# Integration status after hardening
+
+|Area|Evidence|Remaining validation|
+|---|---|---|
+|Leases and restart|SQLite and PostgreSQL integration tests, concurrent HTTP regression|Site backup and recovery drill|
+|Monitoring|Eight simulation scenarios and browser acceptance|Windows and site TLS|
+|ROS and Gazebo|Hosted build, latch and station exercises on 08b1d73|Real station recognition and stopping distance|
+|ESP32 and Pi|Firmware build, serial fixtures and pseudo-terminal integration, ARM64 wheel availability|Install on device, measure timing and validate wiring|
+|Drive and encoders|Mock and simulation tests|Driver selection, direction sensing, independent cutoff and measured odometry|
+|Calibration and AI|Software tests with fixture data|Traceable sensor calibration and labelled machine evaluation|
+
+Check hosted results against the exact commit before deployment. Earlier audits below describe their respective revisions.
+
 # Milestone 0 · Audit of 651a376
 
 The 78 tracked files include the Flask factory, Basic auth, SQLite v1, Paho and Mosquitto, a simulator, synthetic Isolation Forest, six dashboard views, seven Jazzy packages, stationary ESP32 firmware, tests and operating guides. PR 1 merged that tree into main. Local development matches origin/development. Baseline pytest passed 13 tests. Preserve the single service and common contracts.

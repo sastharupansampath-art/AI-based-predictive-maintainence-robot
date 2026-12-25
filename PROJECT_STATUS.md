@@ -5,7 +5,7 @@ GitHub main 7c29a61 contained only the title in README.md. No architecture confl
 
 Development contains the working inspection path through the functional simulator and a separately exercised Gazebo gateway. The dashboard, MQTT recovery, SQLite history and synthetic assessment work together. The ESP32 target compiles and is deliberately restricted to stationary sensing. Use README.md for launch instructions and TEST_REPORT.md for observed results.
 
-The two-hour simulation soak passed. A clean Windows 11 checkout check and hosted CI verification remain open. Physical integration remains gated on parts, instrumentation and safety validation. The project has no validated diagnosis, remaining-life estimate or autonomous physical motion. The February 10 demo should show the simulated inspection, alarm, obstacle stop and recovery first.
+The two-hour simulation soak passed. A clean Windows 11 checkout check remains open. Physical integration remains gated on parts, instrumentation and safety validation. The project has no validated diagnosis, remaining-life estimate or autonomous physical motion. The February 10 demo should show the simulated inspection, alarm, obstacle stop and recovery first.
 
 ## Engineering follow-up
 
@@ -23,7 +23,7 @@ The optional PostgreSQL repository, local Docker stack and Linux installer were 
 
 ## Simulation acceptance
 
-The two-hour reliability test completed 652 inspections and stored all 65,200 readings. The simulation candidate passed the local software checks in TEST_REPORT.md. Windows, hosted CI for this revision, site TLS deployment, Raspberry Pi and physical equipment remain unverified. Keep traction disabled.
+The two-hour reliability test completed 652 inspections and stored all 65,200 readings. The simulation candidate passed the local software checks in TEST_REPORT.md. Windows, site TLS deployment, Raspberry Pi and physical equipment remain unverified. Keep traction disabled.
 - H01 Recover inspection reservations without repeating commands
 - H02 Verify development revisions with five independent CI jobs
 - H03 Prepare unprivileged ARM64 deployment profiles and smoke checks
@@ -37,3 +37,4 @@ The two-hour reliability test completed 652 inspections and stored all 65,200 re
 - H10 Trace raw and corrected channels to explicit calibration records
 - H11 Distinguish gateway, board, latch and sensor state on the dashboard
 - H12 Exercise restart, serial faults and integrated browser acceptance
+- H13 Document release evidence and physical acceptance gates

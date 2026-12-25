@@ -13,7 +13,27 @@ paths:
   /session:
     post: {parameters: [*csrf], responses: {'200': {description: Opaque token and role with expiry in seconds}}}
     delete: {parameters: [*csrf], responses: {'200': {description: Revoked}}}
-  /health: {get: {responses: {'200': {description: Monitoring snapshot}}}}
+  /health:
+    get:
+      responses:
+        '401': {description: Authentication required}
+        '200':
+          description: Gateway heartbeat and device state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mode: {type: string}
+                  broker: {type: boolean}
+                  pi: {enum: [connected, offline, unreported]}
+                  serial: {type: string}
+                  motor: {enum: [unassigned, simulated]}
+                  robot: {type: string, description: Includes emergency_stopped while latched and online}
+                  active: {type: [string, 'null']}
+                  delivered: {type: integer}
+                  errors: {type: integer}
+                  reconnects: {type: integer}
   /ready: {get: {responses: {'200': {description: Ready}, '503': {description: Dependency unavailable}}}}
   /live: {get: {responses: {'200': {description: SSE health and latest measurement}}}}
   /inspections:
@@ -30,7 +50,12 @@ paths:
         content:
           application/json:
             schema: {type: object, additionalProperties: false, properties: {scenario: {enum: [normal, load, overheating, obstacle, vibration, missing, invalid, offline]}}}
-      responses: {'202': {description: Queued inspection_id}, '409': {description: Conflict}}
+      responses:
+        '202': {description: Accepted or replayed inspection_id}
+        '401': {description: Authentication required}
+        '403': {description: Operator and X-PM required}
+        '409': {description: Pending lease or conflicting request or unavailable robot}
+        '422': {description: Invalid request or legacy reservation requiring reconciliation}
   /stop: {post: {parameters: [*csrf], responses: {'202': {description: Software stop requested}}}}
   /telemetry:
     get: *list

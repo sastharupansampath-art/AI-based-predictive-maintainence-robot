@@ -17,3 +17,7 @@ The initial repository contained no authentication. The development implementati
 The [broker](../config/mqtt/mosquitto.conf) disables anonymous connections. Its password file contains salted Mosquitto-format hashes. The [ACL](../config/mqtt/acl) lets api publish commands and read state, results and telemetry. The gateway has the converse permissions. Neither password is included in telemetry or stored in SQLite. The default listener is mapped to host loopback. Restrict access to the Docker network. For a remote Pi, configure a TLS listener, firewall and trusted CA before connecting. Set PM_CA, PM_HOST and PM_PORT on clients.
 
 For rotation, stop API, gateway and broker, securely back up and move both .env and config/mqtt/users.passwd out of the checkout, rerun setup and restart all processes with the new environment. Never commit these files or include Authorization in logs. Serial CRC detects accidental corruption only. Restrict USB access and isolate ROS discovery on a trusted network.
+
+## Command boundary
+
+Use a fresh Idempotency-Key per intended inspection and retain it across retries of that same request. It grants no permissions. See [lease recovery](DATABASE.md). The operator role can request a software stop. Clearing the device latch requires separate access to the ROS service or Linux process. Restrict both to trusted operators. Neither route controls an independent emergency disconnect.
