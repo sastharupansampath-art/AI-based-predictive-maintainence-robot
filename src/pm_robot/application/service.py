@@ -37,9 +37,17 @@ class Service:
             active=self.active,
         )
 
-    def request(self, scenario, action="inspection", reason="stopped"):
+    def request(
+        self,
+        scenario,
+        action="inspection",
+        reason="stopped",
+        *,
+        request_id=None,
+        lease=None,
+    ):
         with self.lock:
-            i = self.active if action == "stop" else uuid4().hex
+            i = self.active if action == "stop" else (request_id or uuid4().hex)
             if not i:
                 return {"error": "idle"}, 409
             cmd = dict(
@@ -56,7 +64,10 @@ class Service:
             if action == "inspection":
                 if self.active or self.health()["robot"] != "idle":
                     return {"error": "robot unavailable"}, 409
-                self.db.start(i, scenario)
+                try:
+                    self.db.start(i, scenario, lease)
+                except sqlite3.IntegrityError:
+                    return {"error": "inspection conflict"}, 409
                 self.active = i
                 self.deadline = time.monotonic() + 15
             if not self.bus.send("commands/" + action, cmd):

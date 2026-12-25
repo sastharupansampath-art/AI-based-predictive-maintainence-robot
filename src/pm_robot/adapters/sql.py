@@ -2,6 +2,7 @@ import json
 import sqlite3
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 from pm_robot import MODE, now
 from pm_robot.domain.contracts import validate
@@ -115,28 +116,71 @@ class Store:
             db.execute("delete from requests where created<?", (cutoff,))
 
     def once(self, key, fingerprint, operation):
+        # Persist the chosen inspection ID before releasing the reservation lock.
+        stamp = now()
+        i = uuid4().hex
+        pending = json.dumps({"inspection_id": i})
         with self.connect() as db:
             inserted = db.execute(
-                "insert into requests values(?,?,null,null,?) on conflict do nothing",
-                (key, fingerprint, now()),
+                "insert into requests values(?,?,?,102,?) on conflict do nothing",
+                (key, fingerprint, pending, stamp),
             ).rowcount
             if not inserted:
                 row = db.execute(
                     "select * from requests where key=?", (key,)
                 ).fetchone()
-                if row["fingerprint"] != fingerprint or not row["body"]:
-                    return {"error": "conflict or pending"}, 409
-                return json.loads(row["body"]), row["status"]
-        body, status = operation()
+                if not row or row["fingerprint"] != fingerprint:
+                    return {"error": "key conflict"}, 409
+                if row["status"] is None:
+                    return {
+                        "error": "legacy reservation requires inspection reconciliation"
+                    }, 422
+                body = json.loads(row["body"])
+                if row["status"] != 102:
+                    return body, row["status"]
+                if datetime.now(UTC) - datetime.fromisoformat(
+                    row["created"]
+                ) < timedelta(seconds=30):
+                    return {"error": "pending"}, 409
+                i = body["inspection_id"]
+                if not db.execute(
+                    "update requests set created=? where key=? and created=? and status=102",
+                    (stamp, key, row["created"]),
+                ).rowcount:
+                    return {"error": "pending"}, 409
+                previous = db.execute(
+                    "select status from inspections where inspection_id=?", (i,)
+                ).fetchone()
+                if previous:
+                    body, status = (
+                        ({"error": "disconnected"}, 503)
+                        if previous["status"] == "disconnected"
+                        else (body, 202)
+                    )
+                    db.execute(
+                        "update requests set body=?,status=? where key=?",
+                        (json.dumps(body), status, key),
+                    )
+                    return body, status
+        body, status = operation(i, (key, stamp))
         with self.connect() as db:
-            db.execute(
-                "update requests set body=?,status=? where key=?",
-                (json.dumps(body), status, key),
-            )
+            if not db.execute(
+                "update requests set body=?,status=? where key=? and created=? and status=102",
+                (json.dumps(body), status, key, stamp),
+            ).rowcount:
+                return {"error": "reservation changed"}, 409
         return body, status
 
-    def start(self, i, scenario):
+    def start(self, i, scenario, lease=None):
         with self.connect() as db:
+            if (
+                lease
+                and not db.execute(
+                    "update requests set created=created where key=? and created=? and status=102",
+                    lease,
+                ).rowcount
+            ):
+                raise sqlite3.IntegrityError("expired reservation")
             db.execute(
                 "insert into inspections values(?,?,?,?,'running',null)",
                 (i, scenario, MODE, now()),

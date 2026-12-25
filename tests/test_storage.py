@@ -69,3 +69,69 @@ def test_backup(tmp_path):
     assert Store(dst).rows("inspections") == db.rows("inspections")
     with pytest.raises(FileExistsError):
         snapshot(path, dst)
+
+
+@pytest.mark.parametrize("engine", ["sqlite", "postgres"])
+def test_once_recovery(engine, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    if engine == "postgres" and not os.getenv("PM_TEST_PG"):
+        pytest.skip("requires postgres")
+    path = os.environ["PM_TEST_PG"] if engine == "postgres" else tmp_path / "db"
+    db = Store(path)
+    key = uuid4().hex
+    started, release = Event(), Event()
+    calls = []
+
+    def operation(i, lease):
+        started.set()
+        assert release.wait(5)
+        calls.append(i)
+        db.start(i, "normal", lease)
+        db.finish(i, "completed")
+        return {"inspection_id": i}, 202
+
+    with ThreadPoolExecutor(4) as pool:
+        f = pool.submit(db.once, key, "a", operation)
+        assert started.wait(5)
+        assert (
+            list(pool.map(lambda _: db.once(key, "a", operation)[1], range(3)))
+            == [409] * 3
+        )
+        release.set()
+        expected = f.result()
+    assert db.once(key, "a", operation) == expected
+    assert db.once(key, "b", operation)[1] == 409
+    assert len(calls) == 1
+    for created in (False, True):
+        key = uuid4().hex
+
+        def crash(i, lease):
+            if created:
+                operation(i, lease)
+            raise sqlite3.OperationalError("interrupted")
+
+        before = len(calls)
+        with pytest.raises(sqlite3.OperationalError):
+            db.once(key, "x", crash)
+        assert db.once(key, "x", operation)[1] == 409
+        with db.connect() as c:
+            c.execute(
+                "update requests set created='2020-01-01T00:00:00+00:00' where key=?",
+                (key,),
+            )
+        assert Store(path).once(key, "x", operation) == (
+            {"inspection_id": calls[-1]},
+            202,
+        )
+        assert len(calls) == before + 1
+    key = uuid4().hex
+    assert db.once(key, "x", lambda *_: ({"error": "failed"}, 503)) == db.once(
+        key, "x", operation
+    )
+    with pytest.raises(RuntimeError):
+        with db.connect() as c:
+            c.execute("delete from requests where key=?", (key,))
+            raise RuntimeError
+    assert db.once(key, "x", operation)[1] == 503

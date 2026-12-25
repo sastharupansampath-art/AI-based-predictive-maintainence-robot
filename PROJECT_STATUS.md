@@ -24,3 +24,4 @@ The optional PostgreSQL repository, local Docker stack and Linux installer were 
 ## Simulation acceptance
 
 The two-hour reliability test completed 652 inspections and stored all 65,200 readings. The simulation candidate passed the local software checks in TEST_REPORT.md. Windows, hosted CI for this revision, site TLS deployment, Raspberry Pi and physical equipment remain unverified. Keep traction disabled.
+- H01 Recover inspection reservations without repeating commands

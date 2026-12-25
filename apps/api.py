@@ -129,8 +129,10 @@ def create_app(service=None):
         if set(d) - {"scenario"}:
             return {"error": "unsupported field"}, 400
 
-        def start_once():
-            return service.request(d.get("scenario", "normal"))
+        def start_once(request_id=None, lease=None):
+            return service.request(
+                d.get("scenario", "normal"), request_id=request_id, lease=lease
+            )
 
         key = request.headers.get("Idempotency-Key")
         if key is None:

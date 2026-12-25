@@ -24,3 +24,4 @@
 - [x] M7 Instrument sustained load, shutdown and recovery checks
 - [x] M8 Add tested Linux and Docker installs, backup tooling and platform runbooks
 - [x] Two-hour SQLite simulation soak, message accounting, resource review and database integrity checks
+- [x] H01 Recover inspection reservations without repeating commands
