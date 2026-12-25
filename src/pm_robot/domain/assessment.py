@@ -33,6 +33,9 @@ class Engine:
             delta={},
             score=None,
         )
+        if d.get("source_mode") == "hardware":
+            result["reasons"].append("hardware calibration unverified")
+            return result
         if bad:
             return result
         values = {k: m[k]["value"] for k in FIELDS[:-1]}

@@ -33,3 +33,4 @@ The two-hour reliability test completed 652 inspections and stored all 65,200 re
 - H07 Latch device gateways on boot and gate deliberate reset on feedback
 - H08 Verify lab station geometry and stopped wheel feedback before acquisition
 - H08 Allow controller startup after headless Gazebo initialization
+- H09 Evaluate labelled datasets using disjoint machine or run groups

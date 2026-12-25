@@ -33,3 +33,4 @@
 - [x] H07 Latch device gateways on boot and gate deliberate reset on feedback
 - [x] H08 Verify lab station geometry and stopped wheel feedback before acquisition
 - [x] H08 Allow controller startup after headless Gazebo initialization
+- [x] H09 Evaluate labelled datasets using disjoint machine or run groups

@@ -32,3 +32,37 @@ def test_ingest(tmp_path):
     assert len(ingest(path, "labelled")) == 1
     with pytest.raises(ValueError):
         ingest(path, "operational")
+
+
+def test_groups(tmp_path):
+    import pandas as pd
+
+    from scripts.evaluate import evaluate
+
+    f = pd.DataFrame(
+        [[0.1 + i * 0.001, 1, 32, 1, 7] for i in range(160)], columns=FEATURES
+    )
+    f["machine_id"] = "fixture"
+    f["run_id"] = np.arange(160) // 40
+    f["load"] = 1
+    f["label"] = np.where(np.arange(160) % 4, "healthy", "fault")
+    f["fault_type"] = np.where(f.label == "healthy", "none", "load")
+    f["provenance"] = "synthetic"
+    path = tmp_path / "test.csv"
+    f.to_csv(path, index=False)
+    r = evaluate(path, "test")
+    assert not set(r["training"]) & set(r["held_out"])
+    assert r["model"]["windows"] == 90 and "load" in r["per_fault"]
+    f.loc[1] = f.loc[0]
+    f.to_csv(path, index=False)
+    with pytest.raises(ValueError):
+        evaluate(path, "test")
+
+
+def test_unverified():
+    from pm_robot.adapters.simulation import sample
+    from pm_robot.domain.assessment import Engine
+
+    d = sample("test", 0, "normal", np.random.default_rng(4))
+    d["source_mode"] = "hardware"
+    assert Engine()(d)["state"] == "UNKNOWN"

@@ -4,22 +4,15 @@ import json
 from pathlib import Path
 
 import joblib
-import numpy as np
 import pandas as pd
 
-from pm_robot.domain.model import FEATURES, train
+from pm_robot.domain.dataset import validated
+from pm_robot.domain.model import train
 
 
 def ingest(path, source):
     frame = pd.read_csv(path)
-    values = frame[FEATURES].apply(pd.to_numeric, errors="raise")
-    if (
-        not np.isfinite(values).all().all()
-        or (values.vibration_peak < values.vibration_rms).any()
-        or (values < [0, 0, -70, 0, 0]).any().any()
-        or (values > 10000).any().any()
-    ):
-        raise ValueError("invalid measurements")
+    values = validated(frame)
     if source == "labelled":
         if not frame.label.isin(["healthy", "fault"]).all():
             raise ValueError("invalid labels")
