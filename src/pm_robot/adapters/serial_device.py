@@ -117,6 +117,9 @@ class Bench:
                 values[-1] = None
         return msg
 
+    def reset_safe(self):
+        return self.approach(None, None) >= 0.35
+
     def approach(self, stop, fault):
         self.exchange("STOP")
         return self.exchange("SAMPLE")["values"][-1] or 0.0

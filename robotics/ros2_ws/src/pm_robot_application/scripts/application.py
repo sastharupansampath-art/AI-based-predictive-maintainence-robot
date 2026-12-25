@@ -34,6 +34,9 @@ class Manager(Node):
         self.create_timer(0.2, self.state)
         threading.Thread(target=self.gateway.serve, daemon=True).start()
 
+    def reset_safe(self):
+        return self.clearance() >= 0.35
+
     def estop(self, request, response):
         response.success = self.gateway.latch(request.data)
         if request.data:

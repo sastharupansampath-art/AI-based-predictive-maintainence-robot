@@ -57,3 +57,22 @@ def test_interlock(monkeypatch):
     assert not gateway.latch(False)
     gateway.active = None
     assert gateway.latch(False)
+
+
+def test_startup_latch(monkeypatch):
+    from pm_robot.adapters.gateway import Gateway
+
+    monkeypatch.setenv("PM_GATEWAY", "testing")
+    device = SimpleNamespace(reset_safe=lambda: False)
+    gateway = Gateway(device)
+    assert gateway.emergency.is_set() and gateway.stop.is_set()
+    gateway.bus = SimpleNamespace(
+        client=SimpleNamespace(is_connected=lambda: True), state=lambda _: None
+    )
+    assert not gateway.latch(False)
+    device.reset_safe = lambda: True
+    assert gateway.latch(False)
+    assert gateway.stop.is_set()
+    gateway.latch(True)
+    gateway.bus.client.is_connected = lambda: False
+    assert not gateway.latch(False)

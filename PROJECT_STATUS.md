@@ -30,3 +30,4 @@ The two-hour reliability test completed 652 inspections and stored all 65,200 re
 - H04 Propagate timed sensor diagnostics and remove provisional traction outputs
 - H05 Add fail-closed mock and Gazebo drive contracts
 - H06 Add uncalibrated wheel feedback and wrap-safe rotation processing
+- H07 Latch device gateways on boot and gate deliberate reset on feedback

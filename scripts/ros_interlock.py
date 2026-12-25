@@ -49,6 +49,9 @@ def check():
     )
     print("laser frame", scans[-1].header.frame_id, flush=True)
     assert scans[-1].header.frame_id == "front_laser"
+    wait(lambda: api("health")["robot"] == "emergency_stopped")
+    latch(False)
+    wait(lambda: api("health")["robot"] == "idle")
     origin = position()
     api("inspections", {"scenario": "normal"})
     wait(lambda: position() > origin + 0.025)

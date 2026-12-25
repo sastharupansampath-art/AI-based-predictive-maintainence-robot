@@ -23,6 +23,9 @@ class Gateway:
         self.seen = deque(maxlen=256)
         self.stop = threading.Event()
         self.emergency = threading.Event()
+        if device is not None:
+            self.emergency.set()
+            self.stop.set()
         self.interlock = threading.RLock()
         self.bus = Bus("gateway", ["commands/+"], self.receive)
 
@@ -35,7 +38,10 @@ class Gateway:
             if enable:
                 self.emergency.set()
                 self.stop.set()
-            elif self.active:
+            elif self.active or (
+                self.device is not None
+                and (not self.bus.client.is_connected() or not self.device.reset_safe())
+            ):
                 return False
             else:
                 self.emergency.clear()
@@ -85,6 +91,9 @@ class Gateway:
                     if distance < 0.35:
                         break
                 rover.step(0, 0, 0, distance)
+            if self.stop.is_set():
+                result = "stopped"
+                return
             if distance < 0.35:
                 result = "blocked"
                 return
@@ -113,6 +122,8 @@ class Gateway:
                     return
             result = "completed"
         except Exception as exc:
+            if self.device is not None:
+                self.latch(True)
             logging.error("inspection failed %s", type(exc).__name__)
         finally:
             self.status = "idle"
@@ -123,15 +134,28 @@ class Gateway:
     def serve(self):
         self.bus.start()
         ending = threading.Event()
+        requested = threading.Event()
+        if MODE == "hardware" and hasattr(signal, "SIGUSR1"):
+            signal.signal(signal.SIGUSR1, lambda *_: requested.set())
+            signal.signal(signal.SIGUSR2, lambda *_: self.latch(True))
         if threading.current_thread() is threading.main_thread():
             signal.signal(signal.SIGTERM, lambda *_: ending.set())
         try:
             while not ending.wait(0.5):
                 if not self.bus.client.is_connected():
                     self.stop.set()
+                    if self.device is not None:
+                        self.emergency.set()
+                if requested.is_set():
+                    requested.clear()
+                    self.latch(False)
+                if MODE == "hardware" and not self.device.port.is_open:
+                    raise ConnectionError("serial port lost")
                 self.bus.state(self.reported)
         finally:
             self.stop.set()
+            if MODE == "hardware":
+                self.device.port.close()
             self.bus.state("offline")
             self.bus.client.disconnect()
             self.bus.client.loop_stop()
