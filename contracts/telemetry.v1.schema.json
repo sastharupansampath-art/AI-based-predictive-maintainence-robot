@@ -210,6 +210,74 @@
       "type": "string",
       "format": "date-time",
       "pattern": "(Z|[+]00:00)$"
+    },
+    "diagnostics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "missing": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "invalid": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "reset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "rx_errors": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "samples": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "span_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "jitter_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "host_errors": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "ticks": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        },
+        "firmware": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "echo_timeout": {
+          "type": "boolean"
+        }
+      }
     }
   },
   "required": [

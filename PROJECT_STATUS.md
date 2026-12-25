@@ -27,3 +27,4 @@ The two-hour reliability test completed 652 inspections and stored all 65,200 re
 - H01 Recover inspection reservations without repeating commands
 - H02 Verify development revisions with five independent CI jobs
 - H03 Prepare unprivileged ARM64 deployment profiles and smoke checks
+- H04 Propagate timed sensor diagnostics and remove provisional traction outputs

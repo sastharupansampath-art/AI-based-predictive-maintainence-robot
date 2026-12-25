@@ -1,13 +1,12 @@
 # January bench checklist
 
-The physical mode is a stationary sensor gateway. Place the robot at the station before starting. The firmware always drives the proposed direction inputs LOW and has no motion command. Verify that LOW disables the selected drivers before connecting them. Use an independent normally disabled enable circuit and a physical emergency stop. Do not energize traction from this prototype.
+The physical mode is a stationary sensor gateway. Place the robot at the station before starting. The firmware assigns no traction GPIOs. Floating inputs cannot guarantee a safe driver state. Use an independent normally disabled enable circuit and a physical emergency stop. Do not energize traction from this prototype.
 
 |ESP32 DevKit V1 signal|Provisional GPIO|
 |---|---|
 |I²C SDA / SCL|21 / 22|
 |HC-SR04 trigger / echo|27 / 32|
 |Encoder inputs, rising edge counts|34, 35, 36, 39|
-|Motor logic pairs|13/14, 16/17, 18/19, 25/26|
 
 1. Confirm Pi model, ESP32 board variant, pin conflicts, driver truth table, motor stall current, driver continuous and transient ratings and protected 2S pack compatibility. Provide suitable fuses, BMS, compatible charger and regulated Pi rail. No ratings have been established.
 2. Level shift 5 V signals including ultrasonic echo. Use external pull resistors on input-only encoder pins. Check logic grounds, I²C pull-up voltage and wire routing with power isolated.
@@ -25,3 +24,9 @@ The pin list records pre-existing firmware assumptions only. No board-specific w
 - [ ] With traction disconnected, measure all driver outputs during reset, a corrupt frame, a missing heartbeat exceeding 300 ms and a watchdog reset. Confirm a fresh STOP is required after timeout. Disconnect one sensor at a time and check null values and diagnostic bits.
 - [ ] Check independent emergency cutoff with a safe test load, even with the controller unpowered. Require manual reset. Review motor driver stall margins and protection before permitting any powered motion.
 - [ ] Record scope traces, board revisions, firmware hash, reference readings and acceptance signatures separately. No hardware test can be inferred from compilation or pseudo-terminal checks.
+
+## Acquisition limits
+
+The 24-point X-axis window measures mean-removed RMS and peak only. sampleCount and sampleWindowUs in board.h determine the requested schedule. At default 48 ms the nominal polling target is 500 Hz. Actual conversion rate, bandwidth and timing are NOT VERIFIED. Compute observed host-visible polling rate as (samples minus one) times 1,000,000 divided by span_us. jitter_us is maximum absolute interval error. Confirm conversion timing with the IMU data-ready signal and a logic analyzer, check aliasing and missed conversions, increase window size only after checking SRAM, serial timing and the 300 ms timeout. Do not infer vibration faults from this short unvalidated window.
+
+MLX90614 uses object temperature, not ambient. Compare against a reference surface with documented emissivity, distance and field of view. Verify bus response and thermal equilibrium before adjusting tempOffset. INA219 library defaults are not proof of shunt or motor compatibility. Measure shunt, gain and conversion range, reject reverse current for this unidirectional acquisition profile, verify against an isolated meter. Range timeout returns null, never free space. Echo must be level shifted. Firmware uses a pulse timeout, not a verified calibrated operating range. No sensor driver can guarantee detection of plausible bias.

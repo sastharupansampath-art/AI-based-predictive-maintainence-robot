@@ -52,3 +52,4 @@ The two-hour run finished in 7,205.63 seconds. All 652 progress records matched 
 - H01 Both engines reproduced abandoned pending status, not nested lock. Tested concurrent requests, rollback, failures and restart. Full local pytest suite and Ruff passed.
 - H02 Workflow YAML and ROS shell syntax validated locally. Hosted results tracked separately. Full local pytest suite and Ruff passed.
 - H03 Cross-downloaded five ARM-compatible dependencies and ran x86 dependency smoke. Pi and actual units NOT VERIFIED. Full local pytest suite and Ruff passed.
+- H04 ESP32 compilation and synthetic propagation tests. Timing and sensor calibration NOT VERIFIED. Full local pytest suite and Ruff passed.

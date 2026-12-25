@@ -60,3 +60,26 @@ def test_serial_ports(monkeypatch):
         board.exchange("STOP")
     board.port.close()
     os.close(slave)
+
+
+def test_diagnostics():
+    from pm_robot.adapters.serial_device import Bench
+    from pm_robot.domain.contracts import telemetry
+
+    board = Bench.__new__(Bench)
+    board.diagnostics = {
+        "ticks": [0, 2**32 - 1, 5, 3],
+        "missing": 1,
+        "invalid": 2,
+        "span_us": 45000,
+        "samples": 24,
+        "reset": 2,
+    }
+    board.exchange = lambda action: dict(
+        board.diagnostics, ms=77, values=[0, 0, 20, 0.5, 7, 0.6]
+    )
+    d = board.read("test", 0, "normal")
+    telemetry.validate(d)
+    assert d["measurements"]["temperature"]["quality"] == "invalid"
+    assert d["measurements"]["vibration_peak"]["value"] is None
+    assert d["diagnostics"]["ticks"][1] == 2**32 - 1

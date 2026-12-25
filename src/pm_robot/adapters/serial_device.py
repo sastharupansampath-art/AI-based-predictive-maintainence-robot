@@ -42,11 +42,24 @@ class Bench:
     def __init__(self):
         self.seq = secrets.randbits(32)
         self.ticks = None
+        self.errors = 0
+        self.connected = False
+        self.diagnostics = {}
         self.port = serial.Serial(
             os.environ["PM_SERIAL"], 115200, timeout=0.4, write_timeout=0.2
         )
 
     def exchange(self, action):
+        try:
+            result = self._exchange(action)
+            self.connected = True
+            return result
+        except (ValueError, OSError, serial.SerialException):
+            self.errors += 1
+            self.connected = False
+            raise
+
+    def _exchange(self, action):
         if action not in ("STOP", "SAMPLE"):
             raise ValueError("unknown command")
         self.seq = (self.seq + 1) % 2**32
@@ -87,7 +100,18 @@ class Bench:
             if type(msg.get("ms")) is not int or not 0 < msg["ms"] <= 300:
                 raise ValueError("bad window")
             self.ticks = ticks
-            self.diagnostics = {k: msg.get(k) for k in ("missing", "reset")}
+            self.diagnostics = {
+                k: msg[k]
+                for k in "missing invalid reset ticks ms samples span_us jitter_us firmware echo_timeout rx_errors".split()
+                if k in msg
+            }
+            self.diagnostics["host_errors"] = self.errors
+            if (
+                msg.get("echo_timeout")
+                or msg.get("missing", 0) & 8
+                or not (0 < (values[-1] or 0) <= 24000 * 0.0001715)
+            ):
+                values[-1] = None
         return msg
 
     def approach(self, stop, fault):
@@ -98,4 +122,11 @@ class Bench:
         msg = self.exchange("SAMPLE")
         p = packet(i, n, msg["values"], "esp32")
         p["sample_window_ms"] = msg["ms"]
+        p["diagnostics"] = self.diagnostics.copy()
+        for name, bit in zip(p["measurements"], [1, 1, 2, 4, 4, 8], strict=True):
+            m = p["measurements"][name]
+            if msg.get("invalid", 0) & bit:
+                m.update(quality="invalid", value=None)
+            elif msg.get("missing", 0) & bit:
+                m.update(quality="missing", value=None)
         return p
