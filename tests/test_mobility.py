@@ -63,3 +63,13 @@ def test_wrap():
             w.update(counts, t, now)
     with pytest.raises(ValueError):
         Wheels(None, None, None, None)
+
+
+def test_station():
+    from pm_robot.domain.station import matches_station
+
+    assert matches_station(0.0, 0.0, 0.89)
+    assert matches_station(0.38, 0.0, 0.51)
+    assert not matches_station(0.0, 0.0, 0.5)
+    assert not matches_station(0.38, 0.2, 0.51)
+    assert not matches_station(0.7, 0.0, 0.19)

@@ -31,3 +31,4 @@
 - [x] H05 Add fail-closed mock and Gazebo drive contracts
 - [x] H06 Add uncalibrated wheel feedback and wrap-safe rotation processing
 - [x] H07 Latch device gateways on boot and gate deliberate reset on feedback
+- [x] H08 Verify lab station geometry and stopped wheel feedback before acquisition

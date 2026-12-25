@@ -56,3 +56,4 @@ The two-hour run finished in 7,205.63 seconds. All 652 progress records matched 
 - H05 Mock sequence, CRC, timeout, directions and Gazebo conversion tested without traction. Full local pytest suite and Ruff passed.
 - H06 Synthetic unsigned wheel tests passed. Physical direction and geometry are unknown. Full local pytest suite and Ruff passed.
 - H07 Startup, lost MQTT, unsafe reset and stop retention tested. Hardware cutoff NOT VERIFIED. Full local pytest suite and Ruff passed.
+- H08 Synthetic station tests cover wrong range, lateral offset and obstacle. Gazebo checks delegated to hosted workflow. Full local pytest suite and Ruff passed.
