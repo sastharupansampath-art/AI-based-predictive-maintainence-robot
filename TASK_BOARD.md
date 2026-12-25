@@ -36,3 +36,4 @@
 - [x] H09 Evaluate labelled datasets using disjoint machine or run groups
 - [x] H10 Trace raw and corrected channels to explicit calibration records
 - [x] H11 Distinguish gateway, board, latch and sensor state on the dashboard
+- [x] H12 Exercise restart, serial faults and integrated browser acceptance

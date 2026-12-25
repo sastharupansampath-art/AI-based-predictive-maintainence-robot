@@ -142,3 +142,40 @@ def test_health_loss(client):
     s.last -= 10
     assert s.health()["robot"] == "offline"
     assert s.request("normal")[1] == 409
+
+
+def test_concurrent_http_and_restart(client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    app = client.application
+    service = app.extensions["inspection"]
+    sent = []
+    service.bus.send = lambda topic, cmd: sent.append(cmd) or True
+    h = {"X-PM": "1"}
+    token = client.post(
+        "/api/v1/session", headers=h, auth=("operator", "OPERATOR" * 5)
+    ).json["token"]
+    h.update({"Authorization": "Bearer " + token, "Idempotency-Key": "concurrent-http"})
+
+    def post(_):
+        with app.test_client() as c:
+            r = c.post("/api/v1/inspections", json={}, headers=h)
+            return r.status_code, r.json
+
+    with ThreadPoolExecutor(6) as pool:
+        responses = list(pool.map(post, range(6)))
+    assert len(sent) == len(service.db.rows("inspections")) == 1
+    assert all(status in (202, 409) for status, _ in responses)
+    restarted = Service(Store(service.db.path))
+    assert restarted.db.rows("inspections")[0]["status"] == "interrupted"
+    restarted.bus = service.bus
+    new = create_app(restarted).test_client()
+    h.pop("Authorization")
+    replay = new.post(
+        "/api/v1/inspections", json={}, headers=h, auth=("operator", "OPERATOR" * 5)
+    )
+    assert (
+        replay.status_code == 202
+        and replay.json["inspection_id"] == sent[0]["inspection_id"]
+    )
+    assert len(sent) == 1

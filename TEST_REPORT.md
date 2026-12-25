@@ -61,3 +61,8 @@ The two-hour run finished in 7,205.63 seconds. All 652 progress records matched 
 - H09 Synthetic split, duplicate rejection and uncalibrated UNKNOWN tested. No field accuracy claim. Full local pytest suite and Ruff passed.
 - H10 Reference residual and timing fixture, invalid bounds and fail-closed assessment tested. Field coefficients unavailable. Full local pytest suite and Ruff passed.
 - H11 Chromium controls and six mobile-width views passed. Full local pytest suite and Ruff passed.
+
+### Hosted controller investigation
+
+The first hosted run on 82f4375 failed to activate joint_state_broadcaster before its five-second timeout. On 08b1d73 all five jobs passed in [run 51738163425](https://github.com/sastharupansampath-art/AI-based-predictive-maintainence-robot/actions/runs/51738163425). The ROS log confirmed seven built packages, front_laser, interlock odometry from approximately zero to 0.032 m, normal 100, obstacle blocked 0 and overheating 100. These are simulated measurements. A later revision must be checked by its own SHA.
+- H12 All 39 local tests passed. Fixed relative report URL in browser check. All eight scenarios, alert acknowledgement, report, six views and recovery passed. Late results after intentional stops were rejected. Full local pytest suite and Ruff passed.

@@ -1,6 +1,7 @@
 """Local demo supervisor. Run from checkout root after installation."""
 
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -8,6 +9,10 @@ from pathlib import Path
 
 
 def main():
+    def exit_demo(*_):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, exit_demo)
     if not Path(".env").exists():
         subprocess.run([sys.executable, "scripts/setup.py"], check=True)
     keys = dict(

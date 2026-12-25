@@ -36,3 +36,4 @@ The two-hour reliability test completed 652 inspections and stored all 65,200 re
 - H09 Evaluate labelled datasets using disjoint machine or run groups
 - H10 Trace raw and corrected channels to explicit calibration records
 - H11 Distinguish gateway, board, latch and sensor state on the dashboard
+- H12 Exercise restart, serial faults and integrated browser acceptance
