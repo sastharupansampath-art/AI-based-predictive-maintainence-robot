@@ -14,6 +14,8 @@ def ingest(path, source):
     frame = pd.read_csv(path)
     values = validated(frame)
     if source == "labelled":
+        if "provenance" in frame and not frame.provenance.eq("collected").all():
+            raise ValueError("labelled model requires collected data")
         if not frame.label.isin(["healthy", "fault"]).all():
             raise ValueError("invalid labels")
         values = values[frame.label == "healthy"]

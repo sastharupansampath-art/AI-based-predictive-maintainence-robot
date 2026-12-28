@@ -86,3 +86,88 @@ def test_review(monkeypatch):
     )
     apply(d, config, "0" * 64)
     assert d["measurements"]["temperature"]["quality"] == "invalid"
+
+
+@pytest.mark.parametrize(
+    "gate",
+    ["uncalibrated", "board_id", "firmware", "record", "synthetic", "quality", "valid"],
+)
+def test_hardware_eligibility(gate):
+    from pm_robot.domain.assessment import Engine
+    from pm_robot.domain.contracts import packet
+
+    engine = Engine()
+    engine.calibration = dict(
+        status="verified", board_id="fixture", firmware="test", model=engine.version
+    )
+    engine.metadata["source"] = "labelled"
+    d = packet("gate", 0, [*engine.metadata["means"], 1])
+    d.update(
+        source_mode="hardware",
+        diagnostics=dict(
+            board_id="fixture",
+            firmware="test",
+            calibration="verified",
+            record=engine.digest,
+        ),
+    )
+    if gate == "uncalibrated":
+        engine.calibration["status"] = "uncalibrated"
+    elif gate == "synthetic":
+        engine.metadata["source"] = "synthetic"
+    elif gate == "quality":
+        d["measurements"]["temperature"]["quality"] = "invalid"
+    elif gate != "valid":
+        d["diagnostics"][gate] = "mismatch"
+    result = engine(d)
+    assert result["state"] == ("HEALTHY" if gate == "valid" else "UNKNOWN")
+
+
+def test_engine_report(tmp_path):
+    import json
+
+    import pandas as pd
+
+    from scripts.evaluate import evaluate
+
+    i = np.arange(160)
+    values = np.random.default_rng(42).normal(
+        [0.35, 0.9, 38, 0.8, 7.4], [0.05, 0.08, 1, 0.09, 0.12], (160, 5)
+    )
+    values[i % 4 == 0, 2:] = [80, 4, 11]
+    f = pd.DataFrame(values, columns=FEATURES)
+    f["machine_id"] = i // 40
+    f["run_id"] = i // 20
+    f["load"] = i % 2
+    f["label"] = np.where(i % 4, "healthy", "fault")
+    f["fault_type"] = np.where(i % 4, "none", "heat")
+    f["provenance"] = "synthetic"
+    f["temperature_quality"] = np.where(i % 10, "good", "invalid")
+    path = tmp_path / "samples.csv"
+    f.to_csv(path, index=False)
+    report = evaluate(path, "test")
+    assert report == evaluate(path, "test")
+    json.dumps(report, allow_nan=False)
+    assert report["group_by"] == "machine_id"
+    assert set(report["training"]).isdisjoint(report["held_out"])
+    assert report["overall"]["invalid_rejection_rate"] == 1
+    assert report["overall"]["counts"]["UNKNOWN"] == 4
+    assert report["overall"]["counts"]["ALARM"] == 8
+    assert any(
+        "threshold:temperature" in r["triggers"] and "forest" in r["triggers"]
+        for r in report["outcomes"]
+    )
+    for key, value in [
+        ("fault_type", "none"),
+        ("provenance", "collected"),
+        ("load", "NaN"),
+    ]:
+        broken = f.copy()
+        broken.loc[0, key] = value if key != "load" else np.nan
+        broken.to_csv(path, index=False)
+        with pytest.raises(ValueError):
+            evaluate(path, "bad")
+    f["acquisition_id"] = "shared"
+    f.to_csv(path, index=False)
+    with pytest.raises(ValueError):
+        evaluate(path, "overlap")
