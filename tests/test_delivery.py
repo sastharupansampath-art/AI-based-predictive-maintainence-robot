@@ -104,3 +104,93 @@ def test_transport(monkeypatch):
     assert (
         list(bus.confirmations()) == [("a", "inspection", 135)] and not bus.broker_acks
     )
+
+
+def test_gateway_restart(rig, tmp_path, monkeypatch):
+    from pm_robot import IDENT, now
+
+    calls = []
+    monkeypatch.setattr("threading.Thread.start", lambda t: calls.append(t))
+    rig.journal = tmp_path / "ledger"
+    cmd = dict(
+        IDENT,
+        inspection_id="once",
+        event_time_utc=now(),
+        scenario="normal",
+        action="inspection",
+    )
+    rig.active = None
+    rig.receive("commands/inspection", cmd)
+    rig.receive("commands/inspection", cmd)
+    restarted = Gateway()
+    restarted.journal = rig.journal
+    restarted.bus = rig.bus
+    restarted.receive("commands/inspection", cmd)
+    assert len(calls) == 1 and rig.messages[-1][1]["phase"] == "duplicate"
+    restarted.receive("commands/stop", dict(cmd, inspection_id="cancel", action="stop"))
+    restarted.receive("commands/inspection", dict(cmd, inspection_id="cancel"))
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("pg", [False, True])
+def test_outbox(tmp_path, pg):
+    import os
+
+    from pm_robot import now
+    from pm_robot.adapters.sql import Store
+    from pm_robot.application.service import Service
+
+    if pg and not os.getenv("PM_TEST_PG"):
+        pytest.skip("needs PostgreSQL")
+    db = Store(os.environ["PM_TEST_PG"] if pg else tmp_path / "outbox")
+    s = Service(db)
+    sent = []
+    s.bus = SimpleNamespace(
+        client=SimpleNamespace(is_connected=lambda: True),
+        send=lambda _, d: sent.append(d) or len(sent) > 1,
+    )
+    s.receive("state", dict(mode="simulation", status="idle", time=now()))
+    i = s.request("normal")[0]["inspection_id"]
+    assert not db.commands(i)[0]["local_at"]
+    db.mark(i, "inspection", attempted="2000-01-01T00:00:00Z")
+    s.dispatch()
+    assert sent[-1] == sent[-2] and db.commands(i)[0]["local_at"]
+    ack = dict(time=now(), action="inspection", inspection_id=i, phase="received")
+    with pytest.raises(ValueError):
+        s.receive("results/inspection", dict(ack, inspection_id="unknown"))
+    for phase in ["received", "received", "started"]:
+        s.receive("results/inspection", dict(ack, phase=phase))
+    assert s.acks == 2 and s.duplicates == 1
+    r = Service(db)
+    r.bus = s.bus
+    r.dispatch()
+    assert (
+        sent[-1]["action"] == "stop" and db.commands(i)[0]["terminal"] == "interrupted"
+    )
+    r.receive("results/inspection", ack)
+    assert r.active is None and db.rows("inspections", i)[0]["status"] == "interrupted"
+    r.receive("results/inspection", dict(ack, action="stop", phase="completed"))
+    assert not db.commands()
+
+
+def test_ack_timeout_and_stop(tmp_path, rig):
+    from pm_robot import now
+    from pm_robot.adapters.sql import Store
+    from pm_robot.application.service import Service
+
+    s = Service(Store(tmp_path / "db"))
+    s.bus = rig.bus
+    s.receive("state", dict(mode="simulation", status="idle", time=now()))
+    i = s.request("normal")[0]["inspection_id"]
+    s.age = lambda _: 6
+    s.dispatch()
+    assert not s.active and s.db.commands(i)[0]["terminal"] == "timeout"
+    assert len(rig.messages) == 1
+    s.age = lambda _: 0
+    i = s.request("normal")[0]["inspection_id"]
+    s.request("normal", "stop")
+    assert s.active == i
+    s.receive("results/inspection", dict(inspection_id=i, status="stopped"))
+    with pytest.raises(ValueError):
+        s.receive("telemetry", packet(i, 0, [1, 2, 30, 1, 7, 1]))
+    assert s.db.rows("inspections", i)[0]["status"] == "stopped"

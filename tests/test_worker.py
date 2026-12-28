@@ -31,7 +31,8 @@ def test_dead_letter(tmp_path, monkeypatch):
     assert db.rows("inspections")[0]["status"] == "incomplete"
 
 
-def test_interlock(monkeypatch):
+def test_interlock(monkeypatch, tmp_path):
+    monkeypatch.setenv("PM_GATEWAY_DB", str(tmp_path / "gateway.db"))
     from pm_robot import IDENT, now
     from pm_robot.adapters.gateway import Gateway
 

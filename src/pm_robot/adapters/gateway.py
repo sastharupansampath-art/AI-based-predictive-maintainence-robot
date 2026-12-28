@@ -1,9 +1,10 @@
 import logging
 import os
 import signal
+import sqlite3
 import threading
 import time
-from collections import deque
+from contextlib import closing
 
 import numpy as np
 
@@ -21,7 +22,7 @@ class Gateway:
         self.device = device
         self.status = "idle"
         self.active = None
-        self.seen = deque(maxlen=256)
+        self.journal = os.getenv("PM_GATEWAY_DB", "gateway.db")
         self.stop = threading.Event()
         self.lost = threading.Event()
         self.stop_reason = "stopped"
@@ -71,12 +72,28 @@ class Gateway:
         with self.interlock:
             self.command(topic, d)
 
+    def reserve(self, i):
+        # A crash after commit can lose a start, but cannot authorize a second one.
+        with closing(sqlite3.connect(self.journal, timeout=1)) as db, db:
+            db.execute(
+                "create table if not exists seen(id text primary key, stamp integer)"
+            )
+            db.execute("delete from seen where stamp<unixepoch()-86400")
+            return (
+                db.execute(
+                    "insert or ignore into seen values(?,unixepoch())", (i,)
+                ).rowcount
+                == 1
+            )
+
     def command(self, topic, d):
         validate(d, command)
         i = d["inspection_id"]
         if topic != "commands/" + d["action"]:
             raise ValueError("action mismatch")
         if d["action"] == "stop":
+            if self.active != i:
+                self.reserve(i)
             self.ack(i, "stop", "received")
             if self.active == i:
                 self.stop_reason = d.get("reason", "stopped")
@@ -85,16 +102,14 @@ class Gateway:
                 self.ack(i, "stop", "completed")
             else:
                 self.ack(i, "stop", "rejected", "inactive")
-        elif i in self.seen:
+        elif not self.reserve(i):
             self.ack(i, "inspection", "duplicate", "already reserved")
         elif (
             not self.emergency.is_set()
             and not self.active
-            and i not in self.seen
             and (MODE == "simulation" or d["scenario"] == "normal")
         ):
             self.active = i
-            self.seen.append(i)
             self.stop.clear()
             self.lost.clear()
             self.stop_reason = "stopped"

@@ -22,6 +22,15 @@ CREATE TABLE IF NOT EXISTS requests(key TEXT PRIMARY KEY,fingerprint TEXT,body T
 """
 
 
+OUTBOX = """
+CREATE TABLE IF NOT EXISTS outbox(
+ inspection_id TEXT REFERENCES inspections ON DELETE CASCADE, action TEXT,
+ payload TEXT, persisted TEXT, attempts INTEGER DEFAULT 0, attempted TEXT,
+ local_at TEXT, broker_at TEXT, broker_code INTEGER, received TEXT, started TEXT,
+ terminal TEXT, reason TEXT, finished TEXT, PRIMARY KEY(inspection_id, action))
+"""
+
+
 class Postgres:
     def __init__(self, conn):
         self.conn = conn
@@ -51,7 +60,7 @@ class Store:
             else:
                 db.execute("pragma journal_mode=WAL")
                 version = db.execute("pragma user_version").fetchone()[0]
-                if version > 2:
+                if version > 3:
                     raise RuntimeError("newer schema")
                 if version < 2:
                     db.executescript(
@@ -61,6 +70,16 @@ class Store:
                         + "PRAGMA user_version=2; COMMIT;"
                     )
 
+            db.execute(OUTBOX)
+            db.execute(
+                "INSERT INTO migrations VALUES (3) ON CONFLICT DO NOTHING"
+                if self.pg
+                else "pragma user_version=3"
+            )
+            db.execute(
+                "create index if not exists pending_commands on outbox(persisted) where terminal is null"
+            )
+
     @contextmanager
     def connect(self):
         if self.pg:
@@ -69,7 +88,10 @@ class Store:
 
             try:
                 with psycopg.connect(
-                    self.path, row_factory=dict_row, connect_timeout=3
+                    self.path,
+                    row_factory=dict_row,
+                    connect_timeout=3,
+                    options="-c statement_timeout=3000 -c lock_timeout=2000",
                 ) as conn:
                     yield Postgres(conn)
             except psycopg.IntegrityError as e:
@@ -171,7 +193,7 @@ class Store:
                 return {"error": "reservation changed"}, 409
         return body, status
 
-    def start(self, i, scenario, lease=None):
+    def start(self, i, scenario, lease=None, cmd=None):
         with self.connect() as db:
             if (
                 lease
@@ -186,12 +208,66 @@ class Store:
                 (i, scenario, MODE, now()),
             )
 
-    def finish(self, i, status):
+            if cmd:
+                self.enqueue(db, cmd)
+
+    @staticmethod
+    def enqueue(db, cmd):
+        db.execute(
+            "insert into outbox(inspection_id,action,payload,persisted) values(?,?,?,?) on conflict do nothing",
+            (cmd["inspection_id"], cmd["action"], json.dumps(cmd), now()),
+        )
+
+    def queue_stop(self, cmd):
+        with self.connect() as db:
+            self.enqueue(db, cmd)
+
+    def commands(self, i=None):
+        with self.connect() as db:
+            rows = db.execute(
+                "select * from outbox where "
+                + ("inspection_id=?" if i else "terminal is null")
+                + " order by persisted",
+                (i,) if i else (),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def mark(self, i, action, **fields):
+        allowed = {
+            "attempts",
+            "attempted",
+            "local_at",
+            "broker_at",
+            "broker_code",
+            "received",
+            "started",
+            "terminal",
+            "reason",
+            "finished",
+        }
+        if not fields.keys() <= allowed:
+            raise ValueError("unknown delivery field")
+        with self.connect() as db:
+            db.execute(
+                "update outbox set "
+                + ",".join(k + "=?" for k in fields)
+                + " where inspection_id=? and action=?",
+                (*fields.values(), i, action),
+            )
+
+    def finish(self, i, status, cmd=None):
         with self.connect() as db:
             db.execute(
                 "update inspections set status=?,ended=? where inspection_id=? and status='running'",
                 (status, now(), i),
             )
+
+            db.execute(
+                "update outbox set terminal=?,finished=? where inspection_id=? and action='inspection' and terminal is null",
+                (status, now(), i),
+            )
+            if cmd:
+                self.enqueue(db, cmd)
 
     def save(self, d, assess):
         validate(d)
