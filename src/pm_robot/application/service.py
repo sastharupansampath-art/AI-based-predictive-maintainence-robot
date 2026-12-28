@@ -16,6 +16,8 @@ class Service:
     def __init__(self, db: Repository):
         self.db = db
         self.engine = Engine()
+        self.acks = self.duplicates = self.retries = self.timeouts = 0
+        self.latency = None
         self.state = "offline"
         self.last = 0
         self.serial = "unknown"
@@ -34,6 +36,16 @@ class Service:
         )
         return dict(
             mode=MODE,
+            delivery=dict(
+                publications=getattr(self.bus, "attempts", 0),
+                broker_acks=getattr(self.bus, "broker_acks", 0),
+                application_acks=self.acks,
+                duplicates=self.duplicates,
+                retries=self.retries,
+                timeouts=self.timeouts,
+                latency_ms=self.latency,
+                storage_errors=getattr(self.bus, "storage_errors", 0),
+            ),
             pi=("connected" if online else "offline") if self.pi else "unreported",
             serial=self.serial if online else "unknown",
             motor="unassigned" if MODE == "hardware" else "simulated",
@@ -123,6 +135,19 @@ class Service:
                     )
                 else:
                     raise ValueError("bad state")
+            elif topic == "results/inspection" and "phase" in d:
+                i = d["inspection_id"]
+                age = (
+                    datetime.now(UTC) - datetime.fromisoformat(d["time"])
+                ).total_seconds()
+                if (
+                    not -2 <= age <= 5
+                    or d["action"] not in ("inspection", "stop")
+                    or d["phase"]
+                    not in ("received", "started", "rejected", "duplicate", "completed")
+                ):
+                    raise ValueError("bad acknowledgement")
+                self.acknowledge(i, d)
             elif topic == "telemetry":
                 a = self.db.save(d, self.engine)
                 self.deadline = time.monotonic() + 4
@@ -151,6 +176,14 @@ class Service:
                 self.finish(status)
             else:
                 raise ValueError("unexpected result")
+
+    def acknowledge(self, i, d):
+        if self.active != i or d["action"] != "inspection":
+            raise ValueError("unknown command")
+        self.acks += 1
+        self.duplicates += int(d["phase"] == "duplicate")
+        if d["phase"] == "rejected":
+            self.finish("failed")
 
     def watchdog(self):
         while True:

@@ -1,6 +1,8 @@
 import json
 import logging
 import os
+import sqlite3
+from collections import deque
 
 import paho.mqtt.client as mqtt
 
@@ -11,9 +13,17 @@ PREFIX = "pm/v1/lab/rover/"
 
 class Bus:
     def __init__(self, user, topics, handler, reject=None):
+        self.api = user == "api"
+        self.receipts = deque(maxlen=128)
+        self.pending = {}
+        self.on_loss = None
+        self.attempts = self.broker_acks = self.storage_errors = 0
         self.connections = self.errors = self.delivered = 0
         self.client = c = mqtt.Client(
-            mqtt.CallbackAPIVersion.VERSION2, protocol=mqtt.MQTTv5
+            mqtt.CallbackAPIVersion.VERSION2,
+            protocol=mqtt.MQTTv5,
+            client_id="pm-lab-rover-api" if self.api else "",
+            manual_ack=self.api,
         )
         c.username_pw_set(user, os.environ["PM_" + user.upper()])
         if os.getenv("PM_CA"):
@@ -42,6 +52,13 @@ class Bus:
                     raise ValueError
                 handler(topic, data)
                 self.delivered += int(topic == "telemetry")
+            except sqlite3.Error:
+                self.storage_errors += 1
+                self.errors += 1
+                logging.exception(
+                    "storage unavailable, withholding MQTT acknowledgement"
+                )
+                return
             except Exception as e:
                 self.errors += 1
                 if reject:
@@ -50,43 +67,78 @@ class Bus:
                             topic if topic in topics else "unknown", type(e).__name__
                         )
                     except Exception:
+                        self.storage_errors += 1
                         logging.error('{"event":"dead_letter_unavailable"}')
+                        return
                 logging.warning(
                     json.dumps(dict(event="message_rejected", error=type(e).__name__))
                 )
 
+            if self.api and getattr(msg, "qos", 0):
+                if client.ack(msg.mid, msg.qos) != mqtt.MQTT_ERR_SUCCESS:
+                    self.errors += 1
+                    logging.error("MQTT acknowledgement failed")
+
+        def disconnected(*_):
+            if self.on_loss:
+                self.on_loss()
+
         def published(client, userdata, mid, code, props):
+            if self.api:
+                self.receipts.append((mid, code.value))
+                if not code.is_failure:
+                    self.broker_acks += 1
             if code.is_failure:
                 self.errors += 1
                 logging.error(
                     json.dumps(dict(event="publish_rejected", code=code.value))
                 )
 
+        c.on_disconnect = disconnected
         c.on_publish = published
         c.on_connect = connected
         c.on_message = message
 
     def start(self):
+        options = {}
+        if self.api:
+            props = mqtt.Properties(mqtt.PacketTypes.CONNECT)
+            props.SessionExpiryInterval = 30
+            options = dict(clean_start=False, properties=props)
         self.client.connect_async(
-            os.getenv("PM_HOST", "127.0.0.1"), int(os.getenv("PM_PORT", 1883)), 10
+            os.getenv("PM_HOST", "127.0.0.1"),
+            int(os.getenv("PM_PORT", 1883)),
+            10,
+            **options,
         )
         self.client.loop_start()
 
     def send(self, topic, data):
+        self.attempts += 1
         if not self.client.is_connected():
             return False
         props = mqtt.Properties(mqtt.PacketTypes.PUBLISH)
         props.MessageExpiryInterval = 5
-        return (
-            self.client.publish(
-                PREFIX + topic,
-                json.dumps(data, allow_nan=False),
-                CFG["qos"],
-                topic == "state",
-                properties=props,
-            ).rc
-            == 0
+        info = self.client.publish(
+            PREFIX + topic,
+            json.dumps(data, allow_nan=False),
+            CFG["qos"],
+            topic == "state",
+            properties=props,
         )
+        if info.rc:
+            return False
+        if self.api:
+            self.pending[info.mid] = (data["inspection_id"], data["action"])
+        return True
+
+    def confirmations(self):
+        # Drained by the same service lock that calls send, even for early PUBACK.
+        while self.receipts:
+            mid, code = self.receipts.popleft()
+            key = self.pending.pop(mid, None)
+            if key:
+                yield (*key, code)
 
     def state(self, status, **info):
         self.send("state", dict(status=status, mode=MODE, time=now(), **info))

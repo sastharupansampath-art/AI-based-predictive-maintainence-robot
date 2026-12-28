@@ -7,7 +7,7 @@ from collections import deque
 
 import numpy as np
 
-from pm_robot import CFG, MODE
+from pm_robot import CFG, MODE, now
 from pm_robot.domain.contracts import command, validate
 
 from .mqtt import Bus
@@ -31,6 +31,22 @@ class Gateway:
             self.stop.set()
         self.interlock = threading.RLock()
         self.bus = Bus("gateway", ["commands/+"], self.receive)
+
+        self.bus.on_loss = self.disconnected
+
+    def disconnected(self):
+        self.lost.set()
+        self.stop.set()
+        if self.device is not None:
+            self.emergency.set()
+
+    def ack(self, i, action, phase, reason=None):
+        self.bus.send(
+            "results/inspection",
+            dict(
+                inspection_id=i, action=action, phase=phase, time=now(), reason=reason
+            ),
+        )
 
     @property
     def reported(self):
@@ -59,11 +75,18 @@ class Gateway:
         validate(d, command)
         i = d["inspection_id"]
         if topic != "commands/" + d["action"]:
-            return
+            raise ValueError("action mismatch")
         if d["action"] == "stop":
+            self.ack(i, "stop", "received")
             if self.active == i:
                 self.stop_reason = d.get("reason", "stopped")
                 self.stop.set()
+                self.ack(i, "stop", "started")
+                self.ack(i, "stop", "completed")
+            else:
+                self.ack(i, "stop", "rejected", "inactive")
+        elif i in self.seen:
+            self.ack(i, "inspection", "duplicate", "already reserved")
         elif (
             not self.emergency.is_set()
             and not self.active
@@ -75,15 +98,24 @@ class Gateway:
             self.stop.clear()
             self.lost.clear()
             self.stop_reason = "stopped"
-            threading.Thread(
-                target=self.run, args=(i, d["scenario"]), daemon=True
-            ).start()
+            try:
+                self.ack(i, "inspection", "received")
+                threading.Thread(
+                    target=self.run, args=(i, d["scenario"]), daemon=True
+                ).start()
+            except Exception:
+                self.active = None
+                self.ack(i, "inspection", "rejected", "worker unavailable")
+                raise
+        else:
+            self.ack(i, "inspection", "rejected", "busy, latched or unsupported")
 
     def run(self, i, fault):
         result = "failed"
         internal_fault = False
         try:
             self.status = "moving"
+            self.ack(i, "inspection", "started")
             rover = Rover()
             rng = np.random.default_rng()
             distance = 1.0
@@ -151,7 +183,15 @@ class Gateway:
                     result = self.stop_reason
                 self.status = "idle"
                 self.active = None
-            self.bus.send("results/inspection", dict(inspection_id=i, status=result))
+            self.bus.send(
+                "results/inspection",
+                dict(
+                    inspection_id=i,
+                    status=result,
+                    time=now(),
+                    reason=None if result == "completed" else result,
+                ),
+            )
             self.bus.state(self.reported)
 
     def serve(self):
