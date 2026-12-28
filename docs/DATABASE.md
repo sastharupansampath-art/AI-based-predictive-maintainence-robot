@@ -9,3 +9,5 @@ Use Idempotency-Key on creation. Matching completed retries replay the original 
 The Python alternative scripts/backup.py uses SQLite's online backup API and checks integrity and foreign keys before reporting inspection count. Use a new output path for every run. Keep operational databases outside the checkout. The active database test expects PM_TEST_PG to be an expendable local PostgreSQL database and creates real inspection records there.
 
 A requests row with internal status 102 holds the reserved inspection ID in body. The created value identifies the current lease. A conditional update fences competing claimants and stale completions. The transaction closes before calling application code. A replayed 202 identifies a durable inspection. Query its status before deciding whether another inspection is needed.
+
+Schema v3 adds the outbox with a composite inspection and action key. An upgrade preserves existing request leases. Startup interrupts a running inspection and atomically queues its scoped stop. History pruning cascades to command rows. Back up the gateway journal separately. Restore only with acquisition stopped and old commands expired.

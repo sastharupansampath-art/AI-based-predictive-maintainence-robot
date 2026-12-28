@@ -50,3 +50,7 @@ CPU and RSS cover the API process only. RSS was sampled after each inspection, s
 ## Hardening evidence boundary
 
 The earlier two-hour soak (652 inspections, 65,200 readings) is retained as the baseline. The hardening regression exercised six simultaneous HTTP clients and a separate eight-scenario demo. Neither measures sustained throughput on the new revision. The nominal 500 Hz firmware sampling schedule still requires timing and sensor bandwidth measurements. Pi resource use and physical stopping distance remain unmeasured.
+
+## H14 evaluation scope
+
+Earlier benchmark numbers describe generated scenarios only. They do not measure field accuracy or predict remaining life. H14 tests check reproducibility, threshold and forest interaction, abstentions and invalid quality on deterministic fixtures. See [method](docs/TRAINING.md#h14-report-interpretation). No labelled machine study or repeat two-hour soak was performed for H14. Delivery latency in health is the latest API-observed persistence-to-receipt interval in milliseconds, with no percentile or service-level guarantee.

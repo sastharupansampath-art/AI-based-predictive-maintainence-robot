@@ -4,7 +4,7 @@ Accepted for the December MVP. The original title-only repository imposed no mig
 
 One API process owns a Paho worker thread and a watchdog. This avoids synchronizing inspection ownership across processes. Use exactly one gateway per robot. The functional simulator, Gazebo manager and serial gateway implement the same approach and sampling workflow. Configuration selects the mode. Only the ROS manager publishes drive velocity, with ros2_control enforcing a command timeout. No SLAM or navigation dependency.
 
-An operator starts an inspection. Service writes a running row before publishing the command. The gateway validates identity, time, action and mode, and ignores recently seen command IDs. It approaches the station, stops, then collects windows. The API checks each packet, assesses it and stores its result in one database transaction. A non-normal state transition creates an alert. Completion requires the configured sample count. Lost starts time out after 15 seconds, then gaps over four seconds abort acquisition. A restart marks a previously active run interrupted. There is no automatic resumption of motion.
+An operator starts an inspection. Service writes a running row before publishing the command. The gateway validates identity, time, action and mode, and ignores recently seen command IDs. It approaches the station, stops, then collects windows. The API checks each packet, assesses it and stores its result in one database transaction. A non-normal state transition creates an alert. Completion requires the configured sample count. Unconfirmed starts expire after five seconds. Started inspections allow 15 seconds to first data, then gaps over four seconds abort acquisition. A restart marks a previously active run interrupted. There is no automatic resumption of motion.
 
 SQLite uses WAL, foreign keys and a schema version in PRAGMA user_version. Version 1 creates inspection, telemetry and alert tables, an active-inspection constraint and per-inspection sequence index. Use SQLite backup while running or stop the API before copying all data. Startup pruning is optional. See [storage and retry leases](DATABASE.md) for schema v2 and PostgreSQL. Archive old runs before long deployments.
 
@@ -29,3 +29,32 @@ The isolated soak script samples after each inspection. Its API CPU percentage u
 ## Acquisition boundaries
 
 ROS and stationary USB gateways start latched. ROS checks fixed-lane geometry and stopped feedback. USB relies on human station confirmation and a serial probe. Broker availability, gateway heartbeat, serial state and motor assignment have distinct meanings in health. An online gateway alone cannot establish sensor quality. Unverified hardware measurements yield UNKNOWN. See [station checks](ROS.md) and [calibration](CALIBRATION.md).
+
+## H14 delivery protocol
+
+Use one API and one gateway for this robot. Upgrade both together, with the old gateway stopped and no active run. Back up before schema v3. MQTT 5 uses QoS 1 with unchanged ACLs. The optional stop reason extends the command schema. Older gateways reject it, and older APIs do not understand acknowledgement phases. The telemetry schema is unchanged.
+
+```mermaid
+flowchart TD
+  A[Create inspection ID and action] --> B[Commit running inspection and outbox]
+  B --> C[Record attempt]
+  C --> D[Local Paho acceptance]
+  D --> E[Broker PUBACK and reason code]
+  D --> F[Gateway validates and reserves ID]
+  F --> G[Received]
+  G --> H[Started]
+  H --> I[Terminal result]
+  I --> J[API checks stored sample count]
+  F --> K[Rejected or duplicate]
+  C --> L[No receipt within retry interval]
+  L -->|eligible and unexpired| C
+  L -->|expired| M[Timeout and scoped stop]
+```
+
+The durable key is (inspection_id, action). The payload contains creation time. The outbox stores persistence, latest attempt, local acceptance, latest broker outcome, application receipt, start and terminal evidence. Times reflect API observation and callbacks can arrive out of order. A successful PUBACK can still mean no subscriber. HTTP 202 means durable admission. Read reports/{id} for actual delivery. A stop acknowledgement confirms that the cancellation flag was set. Wait for the inspection result before assuming the worker exited. No software acknowledgement verifies physical stillness.
+
+The API watchdog drains broker receipts every 250 ms. Up to three dispatch attempts use the original payload, with minimum gaps of one and two seconds. A received start suppresses retries. Missing start evidence expires at five seconds. Started work has 15 seconds from admission to deliver data, then four seconds between windows. Disconnection, timeout and API restart close the inspection and queue a scoped stop. Recovery retries unexpired stops only. An operator stop blocks subsequent telemetry and waits up to five seconds for a terminal result. Late packets cannot reopen a closed inspection. Completed with insufficient stored samples becomes incomplete. A stop during offline simulation wins over its 12 second timeout.
+
+Gateway phases use results/inspection with inspection_id, action, phase, time and optional reason. Phases include received, started, duplicate, rejected and stop completed. Terminal inspection packets retain status and add time and reason. Receipts cannot turn a rejected or expired command into success. A durable gateway SQLite reservation precedes worker launch. A stop arriving first also reserves the ID. A crash after reservation may prevent execution. This deliberately favors losing an operation over repeated motion. Keep PM_GATEWAY_DB writable and persistent, default gateway.db. Compose and the Pi unit provide dedicated storage. The 24-hour journal exceeds the five-second message lifetime. Keep clocks synchronized and never reuse IDs. Resetting this volume or operating multiple gateways breaks the duplicate guarantee.
+
+Paho 2.2.0 normally sends QoS 1 PUBACK after the callback returns. API manual acknowledgement follows durable storage or a recorded rejection. SQL failure withholds acknowledgement and increments storage_errors. Unexpected processing failures also withhold acknowledgement. Inspect logs and rejected records. The client uses a stable ID with 30-second session expiry. A reconnect may redeliver unacknowledged messages while broker state and message lifetime permit. Live messages expire after five seconds. There is no guarantee of recovery after broker state loss, extended storage outage or expiry. Missing data prevents a successful complete inspection. The synchronous callback uses short transactions and bounded database lock waits. Monitor latency and errors under load.

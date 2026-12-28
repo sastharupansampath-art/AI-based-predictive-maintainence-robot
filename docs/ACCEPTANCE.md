@@ -24,3 +24,7 @@ Use one signed record per check with date, tester, board and wiring revisions, f
 ## Failure isolation
 
 The HTTP concurrency test uses six clients, reopens the database and checks the interrupted inspection ID without republishing. A separate transaction test uses a controlled clock expiry for abandoned reservations on both engines. The mock serial suite includes synchronization, range timeout, sequence mismatch, malformed CRC, reset, missing channel, reconnect and host error propagation. POSIX pseudo-terminals cover actual pyserial timeouts and unplug errors. These tests contain fixture data only. Service supervision or an ESP32 watchdog cannot be inferred from the pseudo-terminal result.
+
+## H14 delivery checks
+
+Run pytest -q tests/test_delivery.py tests/test_training.py with PM_TEST_PG pointing to a disposable server for both engines. Run bash scripts/acceptance.sh on an isolated checkout. Inspect each report for local_at, broker_code 0, broker_at, received, started and terminal. During broker outage expect disconnected, an expired undelivered stop, then 100 unique readings on a new run. Confirm a duplicate command after gateway restart does not start work. Verify the CI run head matches the PR before review. Physical checks above remain mandatory.
