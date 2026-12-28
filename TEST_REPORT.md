@@ -67,3 +67,21 @@ The two-hour run finished in 7,205.63 seconds. All 652 progress records matched 
 The first hosted run on 82f4375 failed to activate joint_state_broadcaster before its five-second timeout. On 08b1d73 all five jobs passed in [run 51738163425](https://github.com/sastharupansampath-art/AI-based-predictive-maintainence-robot/actions/runs/51738163425). The ROS log confirmed seven built packages, front_laser, interlock odometry from approximately zero to 0.032 m, normal 100, obstacle blocked 0 and overheating 100. These are simulated measurements. A later revision must be checked by its own SHA.
 - H12 All 39 local tests passed. Fixed relative report URL in browser check. All eight scenarios, alert acknowledgement, report, six views and recovery passed. Late results after intentional stops were rejected. Full local pytest suite and Ruff passed.
 - H13 Parsed OpenAPI YAML and reviewed the demo and bench procedures. Verify hosted jobs against the release SHA in Actions. Hardware tests remain outstanding. Full local pytest suite and Ruff passed.
+
+## H14 software evidence
+
+Baseline 3e1c888 passed 37 tests with two optional skips and 39 with PM_TEST_PG. With the same disposable PostgreSQL server, pytest -q passed 49 after gateway changes, 50 after transport changes, 54 after persistence, 62 after Engine evaluation and 64 at 15dcecbffd8ff5244cb69ea45abe762e42d71337. Ruff passed. A constant-feature test failed to elicit both triggers. The corrected seeded fixture varies healthy inputs and preserves the joint-trigger assertion.
+
+Run ruff check src apps scripts tests robotics/ros2_ws/src and pytest -q. Use bash scripts/acceptance.sh for the isolated local demo. Mosquitto denied the forbidden publication. All eight scenarios passed including obstacle blocked and offline timeout. Chromium verified six views, stop, report and alarm acknowledgement. Broker interruption yielded disconnected and recovery delivered 100 readings. Local pio run -d firmware/esp32 compiled the stationary target. Physical testing remains open.
+
+Hosted verification uses .github/workflows/verify.yml on the exact PR head. Check simulation, PostgreSQL, Docker build and readiness, firmware and Jazzy/Harmonic jobs separately. ROS is unavailable in the local workspace. Compare run SHA to PR head before relying on results.
+
+## H14 follow-up on PR 3
+
+Starting point 54bcb9b. The PostgreSQL-enabled pytest run passed 75 tests in 12.05 seconds including the existing 64, ten journal cases and one collected-format candidate regression. Ruff lint and formatting passed for the project paths. No static type checker is configured. PlatformIO compiled the ESP32 target. These results cover software only.
+
+- python scripts/check_redelivery.py used a disposable authenticated Mosquitto container. Injecting failed reservation and a lost consumer PUBACK produced two real QoS 1 DUP redeliveries of one start, one execution and the original blocked result. Two subsequent latched commands were durably rejected. Expected error logs correspond to those injections.
+- bash scripts/acceptance.sh passed eight scenarios, broker ACL, Chromium start/stop, six views, alarm, report, acknowledgement and broker recovery. Immediate shutdown left one confirmation pending. A fresh API and gateway then reached 13 of 13 confirmed journal entries. A second scripts/recovery.py run checked both confirmations explicitly and passed with disconnected followed by 100 readings.
+- pytest -q tests/test_journal.py tests/test_training.py passed 24 tests. Generated collected-format inputs scored a v2 candidate against an unchanged v1 calibration fixture. Of 40 eligible held-out rows, 36 received decisions and four abstained. Full abstention initially triggered an empty confusion-matrix exception. Regression now checks null conditional accuracy and zero adjusted accuracy. No measured motor dataset was used.
+
+Use the hosted run matching the PR head for Docker readiness, ROS and final integration evidence. Physical hardware validation remains outstanding.

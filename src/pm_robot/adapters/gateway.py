@@ -1,15 +1,16 @@
 import logging
 import os
 import signal
+import sqlite3
 import threading
 import time
-from collections import deque
 
 import numpy as np
 
 from pm_robot import CFG, MODE
-from pm_robot.domain.contracts import command, validate
+from pm_robot.domain.contracts import command
 
+from .journal import Journal
 from .mqtt import Bus
 from .simulation import Rover, sample
 
@@ -21,14 +22,32 @@ class Gateway:
         self.device = device
         self.status = "idle"
         self.active = None
-        self.seen = deque(maxlen=256)
+        self.journal = Journal(os.getenv("PM_GATEWAY_DB", "gateway.db"))
         self.stop = threading.Event()
+        self.lost = threading.Event()
+        self.stop_reason = "stopped"
         self.emergency = threading.Event()
         if device is not None:
             self.emergency.set()
             self.stop.set()
         self.interlock = threading.RLock()
-        self.bus = Bus("gateway", ["commands/+"], self.receive)
+        self.bus = Bus("gateway", ["commands/+"], self.receive, self.journal.reject)
+
+        self.bus.on_loss = self.disconnected
+
+    def disconnected(self):
+        self.lost.set()
+        self.stop.set()
+        if self.device is not None:
+            self.emergency.set()
+
+    def publish(self, event):
+        self.bus.send("results/inspection", event)
+
+    def replay(self):
+        if self.bus.client.is_connected():
+            for event in self.journal.pending():
+                self.publish(event)
 
     @property
     def reported(self):
@@ -54,29 +73,62 @@ class Gateway:
             self.command(topic, d)
 
     def command(self, topic, d):
-        validate(d, command)
-        i = d["inspection_id"]
-        if topic != "commands/" + d["action"]:
+        if topic == "commands/confirm":
+            self.journal.confirm(d)
             return
-        if d["action"] == "stop":
-            if self.active == i:
-                self.stop.set()
+        command.validate(d)
+        i, action = d["inspection_id"], d["action"]
+        if topic != "commands/" + action:
+            raise ValueError("action mismatch")
+        reason = None
+        if action == "stop":
+            if self.active != i:
+                reason = "inactive"
         elif (
-            not self.emergency.is_set()
-            and not self.active
-            and i not in self.seen
-            and (MODE == "simulation" or d["scenario"] == "normal")
+            self.emergency.is_set()
+            or self.active
+            or (MODE != "simulation" and d["scenario"] != "normal")
         ):
-            self.active = i
-            self.seen.append(i)
-            self.stop.clear()
+            reason = "busy, latched or unsupported"
+        try:
+            fresh, event = self.journal.reserve(d, reason)
+            self.publish(event)
+            if not fresh:
+                return
+            if action == "stop":
+                self.publish(self.journal.advance(i, action, "started"))
+                self.stop_reason = d.get("reason", "stopped")
+                self.stop.set()
+                self.publish(self.journal.advance(i, action, "completed"))
+                return
+        except sqlite3.Error:
+            if action == "stop" and self.active == i:
+                self.stop.set()
+            raise
+        self.active = i
+        self.stop.clear()
+        self.lost.clear()
+        self.stop_reason = "stopped"
+        try:
             threading.Thread(
                 target=self.run, args=(i, d["scenario"]), daemon=True
             ).start()
+        except Exception:
+            self.active = None
+            self.publish(
+                self.journal.advance(i, action, "rejected", "worker unavailable")
+            )
+            raise
 
     def run(self, i, fault):
         result = "failed"
+        internal_fault = False
         try:
+            if self.stop.is_set() or not self.bus.client.is_connected():
+                return
+            self.publish(self.journal.advance(i, "inspection", "started"))
+            if self.stop.is_set() or not self.bus.client.is_connected():
+                return
             self.status = "moving"
             rover = Rover()
             rng = np.random.default_rng()
@@ -100,7 +152,7 @@ class Gateway:
                 return
             self.status = "sampling"
             if fault == "offline":
-                self.stop.wait(18)
+                result = self.stop_reason if self.stop.wait(12) else "timeout"
                 return
             start = time.monotonic()
             for n in range(CFG["samples"]):
@@ -112,6 +164,8 @@ class Gateway:
                     if self.device
                     else sample(i, n, fault, rng, distance)
                 )
+                if self.stop.is_set() or not self.bus.client.is_connected():
+                    return
                 if (
                     p["measurements"].get("obstacle_distance", {}).get("value", 0)
                     is None
@@ -120,16 +174,41 @@ class Gateway:
                     result = "blocked"
                     return
                 if not self.bus.send("telemetry", p):
+                    result = "disconnected"
                     return
             result = "completed"
         except Exception as exc:
+            result = (
+                "timeout"
+                if isinstance(exc, TimeoutError)
+                else "disconnected"
+                if isinstance(exc, ConnectionError)
+                else "failed"
+            )
+            internal_fault = not self.stop.is_set()
             if self.device is not None:
                 self.latch(True)
             logging.error("inspection failed %s", type(exc).__name__)
         finally:
-            self.status = "idle"
-            self.active = None
-            self.bus.send("results/inspection", dict(inspection_id=i, status=result))
+            with self.interlock:
+                if self.lost.is_set() or not self.bus.client.is_connected():
+                    result = "disconnected"
+                elif self.stop.is_set() and not internal_fault:
+                    result = self.stop_reason
+                self.status = "idle"
+                self.active = None
+                try:
+                    event = self.journal.advance(
+                        i,
+                        "inspection",
+                        result,
+                        None if result == "completed" else result,
+                    )
+                except sqlite3.Error:
+                    self.latch(True)
+                    logging.exception("terminal storage failure")
+                    return
+            self.publish(event)
             self.bus.state(self.reported)
 
     def serve(self):
@@ -144,9 +223,15 @@ class Gateway:
         try:
             while not ending.wait(0.5):
                 if not self.bus.client.is_connected():
+                    self.lost.set()
                     self.stop.set()
                     if self.device is not None:
                         self.emergency.set()
+                try:
+                    self.replay()
+                except sqlite3.Error:
+                    self.latch(True)
+                    logging.error("gateway journal unavailable")
                 if requested.is_set():
                     requested.clear()
                     self.latch(False)

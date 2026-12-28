@@ -9,6 +9,8 @@ User=pmrobot
 Group=pmrobot
 SupplementaryGroups=dialout
 WorkingDirectory=/opt/pm-robot
+StateDirectory=pm-gateway
+Environment=PM_GATEWAY_DB=/var/lib/pm-gateway/gateway.db
 EnvironmentFile=/etc/pm-robot/hardware.env
 Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=/opt/pm-robot/.venv/bin/python apps/hardware.py

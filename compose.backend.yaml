@@ -17,7 +17,10 @@ services:
     image: pm-robot:local
     command: ["python", "apps/simulator.py"]
     environment:
+      PM_GATEWAY_DB: /data/gateway.db
       PM_GATEWAY: ${PM_GATEWAY:?run scripts/setup.py}
+    volumes: ["journal:/data"]
     depends_on: [api]
 volumes:
   records: {}
+  journal: {}

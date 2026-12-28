@@ -24,3 +24,13 @@ Use one signed record per check with date, tester, board and wiring revisions, f
 ## Failure isolation
 
 The HTTP concurrency test uses six clients, reopens the database and checks the interrupted inspection ID without republishing. A separate transaction test uses a controlled clock expiry for abandoned reservations on both engines. The mock serial suite includes synchronization, range timeout, sequence mismatch, malformed CRC, reset, missing channel, reconnect and host error propagation. POSIX pseudo-terminals cover actual pyserial timeouts and unplug errors. These tests contain fixture data only. Service supervision or an ESP32 watchdog cannot be inferred from the pseudo-terminal result.
+
+## H14 delivery checks
+
+Run pytest -q tests/test_delivery.py tests/test_training.py with PM_TEST_PG pointing to a disposable server for both engines. Run bash scripts/acceptance.sh on an isolated checkout. Inspect each report for local_at, broker_code 0, broker_at, received, started and terminal. During broker outage expect disconnected, an expired undelivered stop, then 100 unique readings on a new run. Confirm a duplicate command after gateway restart does not start work. Verify the CI run head matches the PR before review. Physical checks above remain mandatory.
+
+### Follow-up recovery checks
+
+With Docker and a generated local demo environment, run python scripts/check_redelivery.py. It uses a disposable loopback broker on a random port. The storage error and failed PUBACK logs are intentional. Expect two DUP deliveries for one start, one fixture execution and two additional latch rejections. This check also runs in scripts/acceptance.sh. Use pytest -q tests/test_journal.py tests/test_training.py with a disposable PostgreSQL database. Verify a restart never restarts work, mismatched confirmations are refused and the original calibration bytes survive evaluation.
+
+Keep traction disconnected. Separately verify Pi storage during power loss, serial recovery, calibration, hardware cutoff and the actual driver under the bench procedure. Neither broker fixtures nor firmware compilation provide physical evidence.

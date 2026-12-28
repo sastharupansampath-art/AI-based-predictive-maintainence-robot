@@ -33,6 +33,18 @@ paths:
                   active: {type: [string, 'null']}
                   delivered: {type: integer}
                   errors: {type: integer}
+                  delivery:
+                    type: object
+                    description: Process counters and latest persistence-to-receipt latency
+                    properties:
+                      publications: {type: integer}
+                      broker_acks: {type: integer}
+                      application_acks: {type: integer}
+                      duplicates: {type: integer}
+                      retries: {type: integer}
+                      timeouts: {type: integer}
+                      latency_ms: {type: [number, 'null']}
+                      storage_errors: {type: integer}
                   reconnects: {type: integer}
   /ready: {get: {responses: {'200': {description: Ready}, '503': {description: Dependency unavailable}}}}
   /live: {get: {responses: {'200': {description: SSE health and latest measurement}}}}
@@ -56,7 +68,7 @@ paths:
         '403': {description: Operator and X-PM required}
         '409': {description: Pending lease or conflicting request or unavailable robot}
         '422': {description: Invalid request or legacy reservation requiring reconciliation}
-  /stop: {post: {parameters: [*csrf], responses: {'202': {description: Software stop requested}}}}
+  /stop: {post: {parameters: [*csrf], responses: {'202': {description: Software stop queued. Check inspection result for termination}}}}
   /telemetry:
     get: *list
     post:
@@ -69,5 +81,5 @@ paths:
   /robots: {get: {responses: {'200': {description: Robot identity array}}}}
   /assets: {get: {responses: {'200': {description: Asset identity array}}}}
   /alerts/{id}/ack: {post: {parameters: [*csrf, *id], responses: {'200': {description: Acknowledged flag for message ID}}}}
-  /reports/{id}: {get: {parameters: [*id], responses: {'200': {description: Inspection with readings and alerts}}}}
+  /reports/{id}: {get: {parameters: [*id], responses: {'200': {description: Inspection with readings and alerts plus delivery rows per action including local_at broker_at broker_code received started terminal and gateway_result (original gateway evidence when available)}}}}
   /metrics: {get: {responses: {'200': {description: API CPU seconds, memory, SQLite bytes and MQTT counters}}}}

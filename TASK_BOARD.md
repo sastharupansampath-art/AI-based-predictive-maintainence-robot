@@ -38,3 +38,8 @@
 - [x] H11 Distinguish gateway, board, latch and sensor state on the dashboard
 - [x] H12 Exercise restart, serial faults and integrated browser acceptance
 - [x] H13 Document release evidence and physical acceptance gates
+
+## H14
+- [x] Test interruptions, late messages, restart fences, delivery stages and expiry.
+- [x] Verify grouped Engine evaluation and hardware eligibility with fixtures.
+- [ ] Validate on isolated target hardware, measure recovery and collect independently labelled runs.

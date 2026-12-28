@@ -86,3 +86,179 @@ def test_review(monkeypatch):
     )
     apply(d, config, "0" * 64)
     assert d["measurements"]["temperature"]["quality"] == "invalid"
+
+
+@pytest.mark.parametrize(
+    "gate",
+    ["uncalibrated", "board_id", "firmware", "record", "synthetic", "quality", "valid"],
+)
+def test_hardware_eligibility(gate):
+    from pm_robot.domain.assessment import Engine
+    from pm_robot.domain.contracts import packet
+
+    engine = Engine()
+    engine.calibration = dict(
+        status="verified", board_id="fixture", firmware="test", model=engine.version
+    )
+    engine.metadata["source"] = "labelled"
+    d = packet("gate", 0, [*engine.metadata["means"], 1])
+    d.update(
+        source_mode="hardware",
+        diagnostics=dict(
+            board_id="fixture",
+            firmware="test",
+            calibration="verified",
+            record=engine.digest,
+        ),
+    )
+    if gate == "uncalibrated":
+        engine.calibration["status"] = "uncalibrated"
+    elif gate == "synthetic":
+        engine.metadata["source"] = "synthetic"
+    elif gate == "quality":
+        d["measurements"]["temperature"]["quality"] = "invalid"
+    elif gate != "valid":
+        d["diagnostics"][gate] = "mismatch"
+    result = engine(d)
+    assert result["state"] == ("HEALTHY" if gate == "valid" else "UNKNOWN")
+
+
+def test_engine_report(tmp_path):
+    import json
+
+    import pandas as pd
+
+    from scripts.evaluate import evaluate
+
+    i = np.arange(160)
+    values = np.random.default_rng(42).normal(
+        [0.35, 0.9, 38, 0.8, 7.4], [0.05, 0.08, 1, 0.09, 0.12], (160, 5)
+    )
+    values[i % 4 == 0, 2:] = [80, 4, 11]
+    f = pd.DataFrame(values, columns=FEATURES)
+    f["machine_id"] = i // 40
+    f["run_id"] = i // 20
+    f["load"] = i % 2
+    f["label"] = np.where(i % 4, "healthy", "fault")
+    f["fault_type"] = np.where(i % 4, "none", "heat")
+    f["provenance"] = "synthetic"
+    f["temperature_quality"] = np.where(i % 10, "good", "invalid")
+    path = tmp_path / "samples.csv"
+    f.to_csv(path, index=False)
+    report = evaluate(path, "test")
+    assert report == evaluate(path, "test")
+    json.dumps(report, allow_nan=False)
+    assert report["group_by"] == "machine_id"
+    assert set(report["training"]).isdisjoint(report["held_out"])
+    assert report["overall"]["invalid_rejection_rate"] == 1
+    assert report["overall"]["counts"]["UNKNOWN"] == 4
+    assert report["overall"]["counts"]["ALARM"] == 8
+    assert any(
+        "threshold:temperature" in r["triggers"] and "forest" in r["triggers"]
+        for r in report["outcomes"]
+    )
+    for key, value in [
+        ("fault_type", "none"),
+        ("provenance", "collected"),
+        ("load", "NaN"),
+    ]:
+        broken = f.copy()
+        broken.loc[0, key] = value if key != "load" else np.nan
+        broken.to_csv(path, index=False)
+        with pytest.raises(ValueError):
+            evaluate(path, "bad")
+    f["acquisition_id"] = "shared"
+    f.to_csv(path, index=False)
+    with pytest.raises(ValueError):
+        evaluate(path, "overlap")
+
+
+def test_collected_candidate_independent_of_deployment(tmp_path, monkeypatch):
+    """All inputs are generated fixtures for the collected-data code path."""
+    import json
+
+    import pandas as pd
+
+    from pm_robot.domain.assessment import Engine
+    from pm_robot.domain.contracts import FIELDS, packet
+    from scripts.evaluate import evaluate
+
+    path = tmp_path / "calibration.json"
+    config = dict(
+        status="verified",
+        board_id="fixture",
+        firmware="fixture-fw",
+        model="v1",
+        date="2020-01-01",
+        method="fixture",
+        instrument="fixture",
+        reviewer="fixture",
+        channels={
+            k: dict(sensor_id="fixture-" + k, gain=1, offset=0, min=0, max=100)
+            for k in FIELDS
+        },
+    )
+    raw = json.dumps(config).encode()
+    path.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    monkeypatch.setenv("PM_CALIBRATION", str(path))
+    i = np.arange(160)
+    f = pd.DataFrame(
+        np.random.default_rng(7).normal(
+            [0.35, 0.9, 38, 0.8, 7.4], [0.01, 0.02, 1, 0.09, 0.1], (160, 5)
+        ),
+        columns=FEATURES,
+    )
+    f.loc[i % 4 == 0, "temperature"] = 80
+    diag = dict(
+        board_id="fixture", firmware="fixture-fw", record=digest, calibration="verified"
+    )
+    f = f.assign(
+        **diag,
+        machine_id="fixture",
+        run_id=i // 40,
+        load=1,
+        label=np.where(i % 4, "healthy", "fault"),
+        fault_type=np.where(i % 4, "none", "heat"),
+        provenance="collected",
+        obstacle_distance=1,
+    )
+    for k in FIELDS:
+        f[k + "_sensor_id"] = "fixture-" + k
+        f[k + "_quality"] = "good"
+    f.loc[i % 10 == 0, "temperature_quality"] = "invalid"
+    csv = tmp_path / "input.csv"
+    f.to_csv(csv, index=False)
+    r = evaluate(csv, "v2")
+    m = r["overall"]
+    assert r["acquisition_model"] == "v1" and r["model"]["version"] == "v2"
+    assert r["calibration_sha256"] == digest and not r["deployment_approved"]
+    assert (m["eligible"], m["decided"], m["abstained"]) == (40, 36, 4)
+    assert m["coverage"] == 0.9 and m["accuracy_on_decided"] == m["correct"] / 36
+    assert m["coverage_adjusted_accuracy"] == m["correct"] / 40
+    assert r["per_class"]["fault"]["eligible"] == 10
+    assert r["per_class"]["healthy"]["eligible"] == 30
+    assert path.read_bytes() == raw
+    hardware = packet("test", 0, [0.35, 0.9, 38, 0.8, 7.4, 1])
+    hardware.update(source_mode="hardware", diagnostics=diag)
+    model, meta = train("v2", f.loc[i % 4 != 0, FEATURES].to_numpy(), "labelled")
+    assert Engine((model, meta))(hardware)["state"] == "UNKNOWN"
+    assert Engine((model, dict(meta, version="v1")))(hardware)["state"] != "UNKNOWN"
+    for k in [*diag, "temperature_sensor_id"]:
+        broken = f.copy()
+        broken.loc[0, k] = "mismatch"
+        broken.to_csv(csv, index=False)
+        with pytest.raises(ValueError, match="invalid acquisition"):
+            evaluate(csv, "v2")
+    f.loc[i // 40 == int(r["held_out"][0]), "temperature_quality"] = "invalid"
+    f.to_csv(csv, index=False)
+    m = evaluate(csv, "v2")["overall"]
+    assert (
+        m["coverage"] == 0
+        and m["accuracy_on_decided"] is None
+        and m["coverage_adjusted_accuracy"] == 0
+    )
+    assert path.read_bytes() == raw
+    monkeypatch.delenv("PM_CALIBRATION")
+    with pytest.raises(ValueError, match="unverified calibration"):
+        evaluate(csv, "v2")

@@ -30,3 +30,7 @@ The 78 tracked files include the Flask factory, Basic auth, SQLite v1, Paho and 
 Estimates cover engineering and review, not committed delivery times. Python 3.12, Linux Docker, PlatformIO and the previous build cache are present. The 7.9 GiB disk and Docker vfs layers constrain simultaneous Jazzy and PostgreSQL tests. Windows and Pi compatibility require separate hosts. ROS must use Ubuntu 24.04 and system rclpy. PostgreSQL must stay optional. Existing clients need a migration path for auth and HEALTHY.
 
 Physical hardware NOT VERIFIED. Pi model, board wiring, battery, regulator, driver truth table, stall current and interlocks are unknown. Require bench checks of power, level shifting, sensors, encoder direction, watchdog, emergency cutoff and calibration before any physical driving. Real model acceptance needs labelled running equipment.
+
+## H14 residual risks
+
+The original findings are in H14_FINDINGS.md. Application receipts and SQL outbox rows expose lost starts. A persistent gateway reservation prevents repeated execution at the cost of possible missed work after a crash. Recovery depends on one gateway, protected storage and synchronized clocks. Broker loss may discard uncommitted windows. Confirm outage behavior on the target network. Grouped Engine tests verify decision handling only. Field representativeness, label quality, sensor calibration and physical stops require independent evidence.

@@ -38,3 +38,11 @@ The two-hour reliability test completed 652 inspections and stored all 65,200 re
 - H11 Distinguish gateway, board, latch and sensor state on the dashboard
 - H12 Exercise restart, serial faults and integrated browser acceptance
 - H13 Document release evidence and physical acceptance gates
+
+## H14 software review
+
+The implementation at 15dcecb adds durable dispatch, restart protection, explicit gateway phases and held-out Engine evaluation. See TEST_REPORT.md for local evidence. Verify the exact review head in GitHub Actions. No changes to traction outputs or physical emergency circuitry. Next perform isolated Pi and USB fault tests with traction disconnected, then collect traceable labelled acquisitions.
+
+## H14 follow-up
+
+PR 3 adds recoverable gateway lifecycle events and API confirmations, gateway manual QoS 1 acknowledgements and separate offline candidate eligibility. Local verification is recorded in TEST_REPORT.md. Preserve both databases and upgrade both clients together. Journal retention requires disk monitoring. Pi power-loss behavior, stationary hardware acquisition, independent cutoff and field accuracy are unverified.
