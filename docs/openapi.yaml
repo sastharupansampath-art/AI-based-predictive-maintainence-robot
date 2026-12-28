@@ -81,5 +81,5 @@ paths:
   /robots: {get: {responses: {'200': {description: Robot identity array}}}}
   /assets: {get: {responses: {'200': {description: Asset identity array}}}}
   /alerts/{id}/ack: {post: {parameters: [*csrf, *id], responses: {'200': {description: Acknowledged flag for message ID}}}}
-  /reports/{id}: {get: {parameters: [*id], responses: {'200': {description: Inspection with readings and alerts plus delivery rows per action including local_at broker_at broker_code received started and terminal}}}}
+  /reports/{id}: {get: {parameters: [*id], responses: {'200': {description: Inspection with readings and alerts plus delivery rows per action including local_at broker_at broker_code received started terminal and gateway_result (original gateway evidence when available)}}}}
   /metrics: {get: {responses: {'200': {description: API CPU seconds, memory, SQLite bytes and MQTT counters}}}}

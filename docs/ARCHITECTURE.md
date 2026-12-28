@@ -45,7 +45,8 @@ flowchart TD
   G --> H[Started]
   H --> I[Terminal result]
   I --> J[API checks stored sample count]
-  F --> K[Rejected or duplicate]
+  F --> K[Persist rejection or replay saved event]
+  J --> M2[Confirm durable receipt to gateway]
   C --> L[No receipt within retry interval]
   L -->|eligible and unexpired| C
   L -->|expired| M[Timeout and scoped stop]
@@ -55,6 +56,16 @@ The durable key is (inspection_id, action). The payload contains creation time. 
 
 The API watchdog drains broker receipts every 250 ms. Up to three dispatch attempts use the original payload, with minimum gaps of one and two seconds. A received start suppresses retries. Missing start evidence expires at five seconds. Started work has 15 seconds from admission to deliver data, then four seconds between windows. Disconnection, timeout and API restart close the inspection and queue a scoped stop. Recovery retries unexpired stops only. An operator stop blocks subsequent telemetry and waits up to five seconds for a terminal result. Late packets cannot reopen a closed inspection. Completed with insufficient stored samples becomes incomplete. A stop during offline simulation wins over its 12 second timeout.
 
-Gateway phases use results/inspection with inspection_id, action, phase, time and optional reason. Phases include received, started, duplicate, rejected and stop completed. Terminal inspection packets retain status and add time and reason. Receipts cannot turn a rejected or expired command into success. A durable gateway SQLite reservation precedes worker launch. A stop arriving first also reserves the ID. A crash after reservation may prevent execution. This deliberately favors losing an operation over repeated motion. Keep PM_GATEWAY_DB writable and persistent, default gateway.db. Compose and the Pi unit provide dedicated storage. The 24-hour journal exceeds the five-second message lifetime. Keep clocks synchronized and never reuse IDs. Resetting this volume or operating multiple gateways breaks the duplicate guarantee.
+### Durable gateway lifecycle and result confirmation
 
-Paho 2.2.0 normally sends QoS 1 PUBACK after the callback returns. API manual acknowledgement follows durable storage or a recorded rejection. SQL failure withholds acknowledgement and increments storage_errors. Unexpected processing failures also withhold acknowledgement. Inspect logs and rejected records. The client uses a stable ID with 30-second session expiry. A reconnect may redeliver unacknowledged messages while broker state and message lifetime permit. Live messages expire after five seconds. There is no guarantee of recovery after broker state loss, extended storage outage or expiry. Missing data prevents a successful complete inspection. The synchronous callback uses short transactions and bounded database lock waits. Monitor latency and errors under load.
+Upgrade API and gateway together with no running job. Retain the gateway SQLite volume (PM_GATEWAY_DB, default gateway.db). Run exactly one gateway and one API per robot. The old seen table remains a fence. An ID from the old journal has no recoverable result and cannot authorize a second start.
+
+The gateway commits received before the receipt, started before the device operation and the terminal event before sending it. Each transition and the latest event share a transaction. A stop arriving before its start fences that inspection. A matching retry replays the latest committed event with its original timestamp, including after confirmation. A changed payload under the same ID and action records a CommandConflict refusal and cannot replace or execute the original. New starts still require fresh validated commands. An expired exact copy can retrieve evidence only.
+
+On startup, unfinished inspections become interrupted and unfinished stop requests become rejected. Original phases remain in transitions. Work never resumes automatically. A terminal write failure latches the gateway. Inspect storage before restarting. No software can reconstruct an outcome lost before commit.
+
+The gateway retries up to ten due terminal events per heartbeat cycle, spacing attempts by roughly two seconds. API processing checks the persisted command digest, stores the immutable event in gateway_results and handles the inspection outcome before sending commands/confirm. A lost confirmation causes another replay and confirmation. The report exposes delivery[].gateway_result. A late result preserves evidence without overwriting an API restart, timeout or incomplete decision. The gateway verifies the matching result ID, command key, digest and outcome before suppressing further periodic retries. Publication or broker PUBACK alone never clears pending results.
+
+### MQTT acknowledgements
+
+Both clients use Paho manual acknowledgements, MQTT 5 QoS 1, stable client IDs and a 30-second session expiry. The gateway commits a reservation or durable rejection before PUBACK. Invalid traffic is recorded without raw payloads. The API commits telemetry or its rejection before PUBACK. A transient storage failure withholds PUBACK. Inspect storage_errors and logs. QoS 0 commands are refused. A reconnect can redeliver unacknowledged messages while broker state and message lifetime permit. Withholding acknowledgement alone does not force an immediate retry. Live publications expire after five seconds. Broker loss can still lose in-flight data. Durable terminal replay is independent of that transport lifetime. Protect journal storage and synchronize clocks. Journal loss or multiple owners invalidate duplicate protection.

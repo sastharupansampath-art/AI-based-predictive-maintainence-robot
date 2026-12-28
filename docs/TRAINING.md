@@ -28,4 +28,21 @@ Use one stable run ID per acquisition within each machine. If acquisition_id is 
 
 For collected evaluation provide obstacle_distance, one column named FIELD_quality for each of the six contract fields, and board_id, firmware, record (calibration SHA-256) and calibration (verification status). Supply calibrated values in contract units. Synthetic fixtures default to good quality and a clear 1 m range if omitted. Use explicit quality flags with finite values to test invalid readings. No imputation occurs for missing feature values.
 
-GroupShuffleSplit uses seed 42, a 25% group holdout and up to 64 attempts to include both classes and 32 valid healthy training windows. The report includes dataset and candidate joblib hashes, limits, model metadata, groups and row decisions. The candidate is trained anew, so its hash need not match a separately deployed artifact. Inspect UNKNOWN reasons and coverage first. Only decided rows enter binary metrics. WATCH and ALARM are positive. Invalid rejection is the fraction of flagged or negative-range windows returning UNKNOWN. Per-load cells with no denominator are null. Trigger lists distinguish forest and individual thresholds. Collected inputs with unverified eligibility remain UNKNOWN. Evidence is private and must stay outside Git.
+GroupShuffleSplit uses seed 42, a 25% group holdout and up to 64 attempts to include both classes and 32 valid healthy training windows. The report includes dataset and candidate joblib hashes, limits, model metadata, groups and row decisions. The candidate is trained anew, so its hash need not match a separately deployed artifact. Inspect UNKNOWN reasons and coverage first. Only decided rows enter binary metrics. WATCH and ALARM are positive. Invalid rejection is the fraction of flagged or negative-range windows returning UNKNOWN. Per-load cells with no denominator are null. Trigger lists distinguish forest and individual thresholds. Collected files with unverified acquisition provenance fail evaluation before fitting. Evidence is private and must stay outside Git.
+
+## Candidate review versus deployment
+
+Each collected row must also supply FIELD_sensor_id for all six fields (for example temperature_sensor_id). Match every sensor to its channel in the original verified calibration file. Board, firmware, verification status and the exact file digest must match on both sides of the split. Values outside calibrated bounds receive invalid quality. Exclude invalid rows from fitting and retain flagged held-out rows to measure abstentions. The input file and calibration record remain read-only.
+
+The offline CandidateEngine shares production scoring and quality checks. Its model binding accepts a new labelled candidate version while recording the acquisition model separately. For example, a v2 candidate may score v1 acquisitions. Production Engine still requires the calibrated model version, labelled artifact and all hardware gates. The report always sets deployment_approved to false. Review the artifact, approved calibration binding and field evidence separately before any deployment. Synthetic reports and generated collected-format test fixtures establish no field accuracy.
+
+For overall, true class, load and fault comparisons, eligible counts validated labelled held-out rows in that subset. Decided counts HEALTHY, WATCH and ALARM. Abstained counts UNKNOWN. Correct counts correct binary decisions only. WATCH and ALARM predict fault.
+
+| Report field | Denominator and interpretation |
+|---|---|
+| coverage | decided / eligible |
+| accuracy_on_decided | correct / decided, null if none decided |
+| coverage_adjusted_accuracy | correct / eligible, every abstention counts as incorrect |
+| confusion, precision, recall, F1 and error rates | decided rows only, undefined ratios are null |
+
+Each per_class entry uses only the named true class. Per_fault includes healthy controls. Always report coverage alongside conditional accuracy.

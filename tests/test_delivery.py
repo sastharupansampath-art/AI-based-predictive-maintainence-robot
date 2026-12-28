@@ -8,10 +8,22 @@ from pm_robot.domain.contracts import packet
 
 
 @pytest.fixture
-def rig(monkeypatch):
+def rig(monkeypatch, tmp_path):
+    monkeypatch.setenv("PM_GATEWAY_DB", str(tmp_path / "journal"))
     monkeypatch.setenv("PM_GATEWAY", "fixture")
     monkeypatch.setitem(CFG, "samples", 1)
     g = Gateway()
+    from pm_robot import IDENT, now
+
+    g.journal.reserve(
+        dict(
+            IDENT,
+            inspection_id="i",
+            action="inspection",
+            scenario="normal",
+            event_time_utc=now(),
+        )
+    )
     g.active = "i"
     g.messages = []
     g.bus = SimpleNamespace(
@@ -111,7 +123,7 @@ def test_gateway_restart(rig, tmp_path, monkeypatch):
 
     calls = []
     monkeypatch.setattr("threading.Thread.start", lambda t: calls.append(t))
-    rig.journal = tmp_path / "ledger"
+
     cmd = dict(
         IDENT,
         inspection_id="once",
@@ -123,10 +135,10 @@ def test_gateway_restart(rig, tmp_path, monkeypatch):
     rig.receive("commands/inspection", cmd)
     rig.receive("commands/inspection", cmd)
     restarted = Gateway()
-    restarted.journal = rig.journal
+
     restarted.bus = rig.bus
     restarted.receive("commands/inspection", cmd)
-    assert len(calls) == 1 and rig.messages[-1][1]["phase"] == "duplicate"
+    assert len(calls) == 1 and rig.messages[-1][1]["status"] == "interrupted"
     restarted.receive("commands/stop", dict(cmd, inspection_id="cancel", action="stop"))
     restarted.receive("commands/inspection", dict(cmd, inspection_id="cancel"))
     assert len(calls) == 1

@@ -17,6 +17,9 @@ class Engine:
         self.model, self.metadata = artifact if artifact is not None else load()
         self.version = self.metadata["version"]
 
+    def _model_binding(self):
+        return self.calibration["model"] == self.version
+
     def __call__(self, d, prev=None):
         m = d["measurements"]
         bad = [
@@ -46,7 +49,7 @@ class Engine:
                 and diag.get("calibration") == "verified"
                 and diag.get("board_id") == c["board_id"]
                 and diag.get("firmware") == c["firmware"]
-                and c["model"] == self.version
+                and self._model_binding()
                 and self.metadata["source"] == "labelled"
             ):
                 result["reasons"].append("hardware calibration or model unverified")

@@ -27,6 +27,7 @@ jobs:
       - name: Run through local Mosquitto
         run: |
           python scripts/setup.py
+          python scripts/check_redelivery.py
           python scripts/demo.py &
           supervisor=$!
           trap 'kill "$supervisor" || true; docker compose down' EXIT
@@ -74,7 +75,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -e '.[dev,postgres]'
-      - run: pytest -q tests/test_storage.py tests/test_api.py tests/test_delivery.py
+      - run: pytest -q tests/test_storage.py tests/test_api.py tests/test_delivery.py tests/test_journal.py
   docker:
     runs-on: ubuntu-24.04
     timeout-minutes: 12

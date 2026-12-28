@@ -55,6 +55,7 @@ def run(scenario):
         r = api("reports/" + i)
     assert command["broker_code"] == 0 and command["local_at"] and command["broker_at"]
     assert command["received"] and command["started"] and command["terminal"] == status
+    assert command["gateway_result"]["status"] == status
     data = r["readings"]
     print(scenario, status, len(data), flush=True)
     assert status == {"offline": "timeout", "obstacle": "blocked"}.get(
@@ -69,6 +70,8 @@ def run(scenario):
                     "acknowledged"
                 ]
             )
+
+    return i
 
 
 if __name__ == "__main__":

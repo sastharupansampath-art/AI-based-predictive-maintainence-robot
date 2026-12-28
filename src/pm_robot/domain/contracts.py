@@ -56,3 +56,11 @@ def packet(i, n, values, device="sim"):
             for k, v in zip(FIELDS, values, strict=True)
         },
     )
+
+
+def command_digest(data):
+    import hashlib
+
+    return hashlib.sha256(
+        json.dumps(data, sort_keys=True, allow_nan=False).encode()
+    ).hexdigest()

@@ -60,7 +60,8 @@ def test_interlock(monkeypatch, tmp_path):
     assert gateway.latch(False)
 
 
-def test_startup_latch(monkeypatch):
+def test_startup_latch(monkeypatch, tmp_path):
+    monkeypatch.setenv("PM_GATEWAY_DB", str(tmp_path / "gateway.db"))
     from pm_robot.adapters.gateway import Gateway
 
     monkeypatch.setenv("PM_GATEWAY", "testing")

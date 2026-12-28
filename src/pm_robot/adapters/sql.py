@@ -71,6 +71,9 @@ class Store:
                     )
 
             db.execute(OUTBOX)
+            db.execute("""create table if not exists gateway_results(
+                inspection_id text, action text, event text, primary key(inspection_id,action),
+                foreign key(inspection_id,action) references outbox(inspection_id,action) on delete cascade)""")
             db.execute(
                 "INSERT INTO migrations VALUES (3) ON CONFLICT DO NOTHING"
                 if self.pg
@@ -222,6 +225,21 @@ class Store:
         with self.connect() as db:
             self.enqueue(db, cmd)
 
+    def store_result(self, event):
+        key = (event["inspection_id"], event["action"])
+        payload = json.dumps(event, sort_keys=True, allow_nan=False)
+        with self.connect() as db:
+            db.execute(
+                "insert into gateway_results values(?,?,?) on conflict do nothing",
+                (*key, payload),
+            )
+            saved = db.execute(
+                "select event from gateway_results where inspection_id=? and action=?",
+                key,
+            ).fetchone()
+            if saved["event"] != payload:
+                raise ValueError("conflicting terminal event")
+
     def commands(self, i=None):
         with self.connect() as db:
             rows = db.execute(
@@ -230,7 +248,16 @@ class Store:
                 + " order by persisted",
                 (i,) if i else (),
             ).fetchall()
-            return [dict(row) for row in rows]
+            result = [dict(row) for row in rows]
+            if i:
+                events = db.execute(
+                    "select action,event from gateway_results where inspection_id=?",
+                    (i,),
+                ).fetchall()
+                by_action = {e["action"]: json.loads(e["event"]) for e in events}
+                for r in result:
+                    r["gateway_result"] = by_action.get(r["action"])
+            return result
 
     def mark(self, i, action, **fields):
         allowed = {

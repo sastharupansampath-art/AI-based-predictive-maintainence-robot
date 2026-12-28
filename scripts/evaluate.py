@@ -13,13 +13,48 @@ from sklearn.metrics import confusion_matrix
 from sklearn.model_selection import GroupShuffleSplit
 
 from pm_robot.domain.assessment import Engine
+from pm_robot.domain.calibration import record
 from pm_robot.domain.contracts import FIELDS, packet
 from pm_robot.domain.dataset import validated
 from pm_robot.domain.model import train
 
 
+class CandidateEngine(Engine):
+    """Offline scoring only. The calibration identifies the acquisition model."""
+
+    def _model_binding(self):
+        return self.metadata["source"] == "labelled" and bool(self.calibration["model"])
+
+
+def collected_inputs(frame, values, distance):
+    calibration, digest = record()
+    if calibration["status"] != "verified":
+        raise ValueError("unverified calibration")
+    expected = dict(
+        board_id=calibration["board_id"],
+        firmware=calibration["firmware"],
+        record=digest,
+        calibration="verified",
+    )
+    for k, channel in calibration["channels"].items():
+        if k not in FIELDS:
+            continue
+        expected[k + "_sensor_id"] = channel["sensor_id"]
+        measured = distance if k == "obstacle_distance" else values[k]
+        outside = ~measured.between(channel["min"], channel["max"])
+        frame.loc[outside, k + "_quality"] = "invalid"
+    for k, value in expected.items():
+        if k not in frame or not frame[k].eq(value).all():
+            raise ValueError("invalid acquisition " + k)
+    return digest
+
+
 def metrics(y, p):
-    tn, fp, fn, tp = map(int, confusion_matrix(y, p, labels=[False, True]).ravel())
+    tn, fp, fn, tp = (
+        map(int, confusion_matrix(y, p, labels=[False, True]).ravel())
+        if len(y)
+        else (0, 0, 0, 0)
+    )
 
     def ratio(n, d):
         return n / d if d else None
@@ -91,6 +126,7 @@ def evaluate(path, version):
             frame[k] = "good"
         if not frame[k].isin(["good", "invalid", "missing"]).all():
             raise ValueError("bad quality")
+    digest = collected_inputs(frame, values, distance) if collected else None
     invalid = (~frame[qualities].eq("good").all(axis=1) | (distance < 0)).to_numpy()
     if values.duplicated().any():
         raise ValueError("duplicate windows require review")
@@ -110,19 +146,9 @@ def evaluate(path, version):
         values.iloc[normal].to_numpy(dtype=float),
         "labelled" if collected else "synthetic",
     )
-    engine = Engine((model, meta))
-    if collected:
-        c = engine.calibration
-        if c["status"] == "verified" and not all(
-            frame.loc[normal, k].eq(value).all()
-            for k, value in dict(
-                board_id=c["board_id"],
-                firmware=c["firmware"],
-                record=engine.digest,
-                calibration="verified",
-            ).items()
-        ):
-            raise ValueError("unverified training acquisition")
+    engine = CandidateEngine((model, meta)) if collected else Engine((model, meta))
+    if collected and engine.digest != digest:
+        raise ValueError("calibration changed during evaluation")
     stream = io.BytesIO()
     joblib.dump((model, meta), stream)
     outcomes = []
@@ -159,6 +185,17 @@ def evaluate(path, version):
         bad = invalid[b] & mask
         return dict(
             **metrics(y[b][scored], pred[scored]),
+            eligible=int(mask.sum()),
+            decided=int(scored.sum()),
+            abstained=int((mask & ~decided).sum()),
+            correct=int((scored & (pred == y[b])).sum()),
+            coverage=float(decided[mask].mean()),
+            accuracy_on_decided=float((pred[scored] == y[b][scored]).mean())
+            if scored.any()
+            else None,
+            coverage_adjusted_accuracy=float(
+                (decided[mask] & (pred[mask] == y[b][mask])).mean()
+            ),
             counts={
                 k: int(sum(mask & (states == k)))
                 for k in ("HEALTHY", "WATCH", "ALARM", "UNKNOWN")
@@ -176,6 +213,13 @@ def evaluate(path, version):
         mask = ~y[b] | (frame.fault_type.iloc[b].to_numpy() == fault)
         per[str(fault)] = summary(mask)
     return dict(
+        purpose="offline candidate evaluation",
+        deployment_approved=False,
+        acquisition_model=engine.calibration["model"] if collected else None,
+        per_class={
+            label: summary(y[b] == flag)
+            for label, flag in (("healthy", False), ("fault", True))
+        },
         model=meta,
         model_sha256=hashlib.sha256(stream.getvalue()).hexdigest(),
         thresholds=engine.limits,

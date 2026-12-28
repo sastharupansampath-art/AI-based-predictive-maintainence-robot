@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from pm_robot import CFG, IDENT, MODE, now
 from pm_robot.domain.assessment import Engine
-from pm_robot.domain.contracts import command
+from pm_robot.domain.contracts import command, command_digest
 
 from .ports import Repository
 
@@ -154,6 +154,8 @@ class Service:
                     )
                 else:
                     raise ValueError("bad state")
+            elif topic == "results/inspection" and "result_id" in d:
+                self.terminal(d)
             elif topic == "results/inspection" and "phase" in d:
                 i = d["inspection_id"]
                 age = (
@@ -188,16 +190,69 @@ class Service:
                     "interrupted",
                 )
             ):
-                status = d["status"]
-                if (
-                    status == "completed"
-                    and len(self.db.rows("telemetry", self.active, CFG["samples"]))
-                    != CFG["samples"]
-                ):
-                    status = "incomplete"
-                self.finish(status)
+                self.finish_result(d["status"])
             else:
                 raise ValueError("unexpected result")
+
+    def terminal(self, d):
+        i, action = d["inspection_id"], d["action"]
+        if (
+            not isinstance(i, str)
+            or action not in ("inspection", "stop")
+            or self.age(d["time"]) < -2
+        ):
+            raise ValueError("invalid terminal identity or time")
+        row = next((r for r in self.db.commands(i) if r["action"] == action), None)
+        if not row or command_digest(json.loads(row["payload"])) != d["digest"]:
+            raise ValueError("unmatched result")
+        outcome = d.get("status", d.get("phase"))
+        if (
+            ("phase" in d) == ("status" in d)
+            or not isinstance(d["result_id"], str)
+            or len(d["result_id"]) != 32
+        ):
+            raise ValueError("invalid terminal envelope")
+        if "phase" in d:
+            if outcome != "rejected" and (action != "stop" or outcome != "completed"):
+                raise ValueError("invalid terminal phase")
+        elif action != "inspection" or outcome not in (
+            "completed",
+            "blocked",
+            "failed",
+            "stopped",
+            "timeout",
+            "disconnected",
+            "interrupted",
+        ):
+            raise ValueError("invalid outcome")
+        # Store the original evidence even if the API watchdog already closed this run.
+        self.db.store_result(d)
+        if not row["terminal"]:
+            if "phase" in d:
+                self.acknowledge(i, d)
+            elif self.active == i:
+                self.finish_result(outcome)
+            else:
+                raise ValueError("inactive command")
+        self.bus.send(
+            "commands/confirm",
+            dict(
+                inspection_id=i,
+                action=action,
+                result_id=d["result_id"],
+                digest=d["digest"],
+                outcome=outcome,
+            ),
+        )
+
+    def finish_result(self, status):
+        if (
+            status == "completed"
+            and len(self.db.rows("telemetry", self.active, CFG["samples"]))
+            != CFG["samples"]
+        ):
+            status = "incomplete"
+        self.finish(status)
 
     def acknowledge(self, i, d):
         action = d["action"]
@@ -205,6 +260,8 @@ class Service:
         if not row:
             raise ValueError("unknown command")
         phase = d["phase"]
+        if "digest" in d and d["digest"] != command_digest(json.loads(row["payload"])):
+            raise ValueError("unmatched receipt")
         if row["terminal"] or (row["started"] and phase == "rejected"):
             self.duplicates += 1
             return

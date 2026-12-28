@@ -4,13 +4,13 @@ import signal
 import sqlite3
 import threading
 import time
-from contextlib import closing
 
 import numpy as np
 
-from pm_robot import CFG, MODE, now
-from pm_robot.domain.contracts import command, validate
+from pm_robot import CFG, MODE
+from pm_robot.domain.contracts import command
 
+from .journal import Journal
 from .mqtt import Bus
 from .simulation import Rover, sample
 
@@ -22,7 +22,7 @@ class Gateway:
         self.device = device
         self.status = "idle"
         self.active = None
-        self.journal = os.getenv("PM_GATEWAY_DB", "gateway.db")
+        self.journal = Journal(os.getenv("PM_GATEWAY_DB", "gateway.db"))
         self.stop = threading.Event()
         self.lost = threading.Event()
         self.stop_reason = "stopped"
@@ -31,7 +31,7 @@ class Gateway:
             self.emergency.set()
             self.stop.set()
         self.interlock = threading.RLock()
-        self.bus = Bus("gateway", ["commands/+"], self.receive)
+        self.bus = Bus("gateway", ["commands/+"], self.receive, self.journal.reject)
 
         self.bus.on_loss = self.disconnected
 
@@ -41,13 +41,13 @@ class Gateway:
         if self.device is not None:
             self.emergency.set()
 
-    def ack(self, i, action, phase, reason=None):
-        self.bus.send(
-            "results/inspection",
-            dict(
-                inspection_id=i, action=action, phase=phase, time=now(), reason=reason
-            ),
-        )
+    def publish(self, event):
+        self.bus.send("results/inspection", event)
+
+    def replay(self):
+        if self.bus.client.is_connected():
+            for event in self.journal.pending():
+                self.publish(event)
 
     @property
     def reported(self):
@@ -72,58 +72,53 @@ class Gateway:
         with self.interlock:
             self.command(topic, d)
 
-    def reserve(self, i):
-        # A crash after commit can lose a start, but cannot authorize a second one.
-        with closing(sqlite3.connect(self.journal, timeout=1)) as db, db:
-            db.execute(
-                "create table if not exists seen(id text primary key, stamp integer)"
-            )
-            db.execute("delete from seen where stamp<unixepoch()-86400")
-            return (
-                db.execute(
-                    "insert or ignore into seen values(?,unixepoch())", (i,)
-                ).rowcount
-                == 1
-            )
-
     def command(self, topic, d):
-        validate(d, command)
-        i = d["inspection_id"]
-        if topic != "commands/" + d["action"]:
+        if topic == "commands/confirm":
+            self.journal.confirm(d)
+            return
+        command.validate(d)
+        i, action = d["inspection_id"], d["action"]
+        if topic != "commands/" + action:
             raise ValueError("action mismatch")
-        if d["action"] == "stop":
+        reason = None
+        if action == "stop":
             if self.active != i:
-                self.reserve(i)
-            if self.active == i:
+                reason = "inactive"
+        elif (
+            self.emergency.is_set()
+            or self.active
+            or (MODE != "simulation" and d["scenario"] != "normal")
+        ):
+            reason = "busy, latched or unsupported"
+        try:
+            fresh, event = self.journal.reserve(d, reason)
+            self.publish(event)
+            if not fresh:
+                return
+            if action == "stop":
+                self.publish(self.journal.advance(i, action, "started"))
                 self.stop_reason = d.get("reason", "stopped")
                 self.stop.set()
-                self.ack(i, "stop", "received")
-                self.ack(i, "stop", "started")
-                self.ack(i, "stop", "completed")
-            else:
-                self.ack(i, "stop", "rejected", "inactive")
-        elif not self.reserve(i):
-            self.ack(i, "inspection", "duplicate", "already reserved")
-        elif (
-            not self.emergency.is_set()
-            and not self.active
-            and (MODE == "simulation" or d["scenario"] == "normal")
-        ):
-            self.active = i
-            self.stop.clear()
-            self.lost.clear()
-            self.stop_reason = "stopped"
-            try:
-                self.ack(i, "inspection", "received")
-                threading.Thread(
-                    target=self.run, args=(i, d["scenario"]), daemon=True
-                ).start()
-            except Exception:
-                self.active = None
-                self.ack(i, "inspection", "rejected", "worker unavailable")
-                raise
-        else:
-            self.ack(i, "inspection", "rejected", "busy, latched or unsupported")
+                self.publish(self.journal.advance(i, action, "completed"))
+                return
+        except sqlite3.Error:
+            if action == "stop" and self.active == i:
+                self.stop.set()
+            raise
+        self.active = i
+        self.stop.clear()
+        self.lost.clear()
+        self.stop_reason = "stopped"
+        try:
+            threading.Thread(
+                target=self.run, args=(i, d["scenario"]), daemon=True
+            ).start()
+        except Exception:
+            self.active = None
+            self.publish(
+                self.journal.advance(i, action, "rejected", "worker unavailable")
+            )
+            raise
 
     def run(self, i, fault):
         result = "failed"
@@ -131,8 +126,10 @@ class Gateway:
         try:
             if self.stop.is_set() or not self.bus.client.is_connected():
                 return
+            self.publish(self.journal.advance(i, "inspection", "started"))
+            if self.stop.is_set() or not self.bus.client.is_connected():
+                return
             self.status = "moving"
-            self.ack(i, "inspection", "started")
             rover = Rover()
             rng = np.random.default_rng()
             distance = 1.0
@@ -200,15 +197,18 @@ class Gateway:
                     result = self.stop_reason
                 self.status = "idle"
                 self.active = None
-            self.bus.send(
-                "results/inspection",
-                dict(
-                    inspection_id=i,
-                    status=result,
-                    time=now(),
-                    reason=None if result == "completed" else result,
-                ),
-            )
+                try:
+                    event = self.journal.advance(
+                        i,
+                        "inspection",
+                        result,
+                        None if result == "completed" else result,
+                    )
+                except sqlite3.Error:
+                    self.latch(True)
+                    logging.exception("terminal storage failure")
+                    return
+            self.publish(event)
             self.bus.state(self.reported)
 
     def serve(self):
@@ -227,6 +227,11 @@ class Gateway:
                     self.stop.set()
                     if self.device is not None:
                         self.emergency.set()
+                try:
+                    self.replay()
+                except sqlite3.Error:
+                    self.latch(True)
+                    logging.error("gateway journal unavailable")
                 if requested.is_set():
                     requested.clear()
                     self.latch(False)

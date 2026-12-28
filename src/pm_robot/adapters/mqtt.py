@@ -25,8 +25,8 @@ class Bus:
         self.client = c = mqtt.Client(
             mqtt.CallbackAPIVersion.VERSION2,
             protocol=mqtt.MQTTv5,
-            client_id="pm-lab-rover-api" if self.api else "",
-            manual_ack=self.api,
+            client_id="pm-lab-rover-api" if self.api else "pm-lab-rover-gateway",
+            manual_ack=True,
         )
         c.username_pw_set(user, os.environ["PM_" + user.upper()])
         if os.getenv("PM_CA"):
@@ -48,6 +48,8 @@ class Bus:
         def message(client, userdata, msg):
             try:
                 topic = msg.topic.removeprefix(PREFIX)
+                if not self.api and msg.qos != 1:
+                    raise ValueError("gateway requires QoS 1")
                 if msg.retain and topic != "state":
                     raise ValueError("retained operation")
                 data = json.loads(msg.payload)
@@ -62,15 +64,28 @@ class Bus:
                 return
             except (ValueError, KeyError, TypeError, ValidationError) as e:
                 self.errors += 1
-                if reject:
-                    try:
-                        reject(
-                            topic if topic in topics else "unknown", type(e).__name__
+                if not reject:
+                    return
+                try:
+                    reject(
+                        topic
+                        if topic in topics
+                        or (
+                            not self.api
+                            and topic
+                            in (
+                                "commands/inspection",
+                                "commands/stop",
+                                "commands/confirm",
+                            )
                         )
-                    except Exception:
-                        self.storage_errors += 1
-                        logging.error('{"event":"dead_letter_unavailable"}')
-                        return
+                        else "unknown",
+                        type(e).__name__,
+                    )
+                except Exception:
+                    self.storage_errors += 1
+                    logging.error('{"event":"dead_letter_unavailable"}')
+                    return
                 logging.warning(
                     json.dumps(dict(event="message_rejected", error=type(e).__name__))
                 )
@@ -78,11 +93,11 @@ class Bus:
             except Exception as exc:
                 self.errors += 1
                 logging.error(
-                    "processing failed %s, withholding API acknowledgement",
+                    "processing failed %s, withholding acknowledgement",
                     type(exc).__name__,
                 )
                 return
-            if self.api and getattr(msg, "qos", 0):
+            if getattr(msg, "qos", 0):
                 if client.ack(msg.mid, msg.qos) != mqtt.MQTT_ERR_SUCCESS:
                     self.errors += 1
                     logging.error("MQTT acknowledgement failed")
@@ -108,11 +123,9 @@ class Bus:
         c.on_message = message
 
     def start(self):
-        options = {}
-        if self.api:
-            props = mqtt.Properties(mqtt.PacketTypes.CONNECT)
-            props.SessionExpiryInterval = 30
-            options = dict(clean_start=False, properties=props)
+        props = mqtt.Properties(mqtt.PacketTypes.CONNECT)
+        props.SessionExpiryInterval = 30
+        options = dict(clean_start=False, properties=props)
         self.client.connect_async(
             os.getenv("PM_HOST", "127.0.0.1"),
             int(os.getenv("PM_PORT", 1883)),
@@ -136,7 +149,7 @@ class Bus:
         )
         if info.rc:
             return False
-        if self.api:
+        if self.api and topic != "commands/confirm":
             self.pending[info.mid] = (data["inspection_id"], data["action"])
         return True
 
