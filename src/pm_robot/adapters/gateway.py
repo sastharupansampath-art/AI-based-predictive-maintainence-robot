@@ -94,10 +94,10 @@ class Gateway:
         if d["action"] == "stop":
             if self.active != i:
                 self.reserve(i)
-            self.ack(i, "stop", "received")
             if self.active == i:
                 self.stop_reason = d.get("reason", "stopped")
                 self.stop.set()
+                self.ack(i, "stop", "received")
                 self.ack(i, "stop", "started")
                 self.ack(i, "stop", "completed")
             else:
@@ -129,6 +129,8 @@ class Gateway:
         result = "failed"
         internal_fault = False
         try:
+            if self.stop.is_set() or not self.bus.client.is_connected():
+                return
             self.status = "moving"
             self.ack(i, "inspection", "started")
             rover = Rover()

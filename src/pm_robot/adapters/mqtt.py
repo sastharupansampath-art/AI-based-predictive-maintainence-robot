@@ -5,6 +5,7 @@ import sqlite3
 from collections import deque
 
 import paho.mqtt.client as mqtt
+from jsonschema import ValidationError
 
 from pm_robot import CFG, MODE, now
 
@@ -13,6 +14,8 @@ PREFIX = "pm/v1/lab/rover/"
 
 class Bus:
     def __init__(self, user, topics, handler, reject=None):
+        if CFG["qos"] != 1:
+            raise ValueError("reliable delivery requires QoS 1")
         self.api = user == "api"
         self.receipts = deque(maxlen=128)
         self.pending = {}
@@ -55,11 +58,9 @@ class Bus:
             except sqlite3.Error:
                 self.storage_errors += 1
                 self.errors += 1
-                logging.exception(
-                    "storage unavailable, withholding MQTT acknowledgement"
-                )
+                logging.error("storage unavailable, withholding MQTT acknowledgement")
                 return
-            except Exception as e:
+            except (ValueError, KeyError, TypeError, ValidationError) as e:
                 self.errors += 1
                 if reject:
                     try:
@@ -74,6 +75,13 @@ class Bus:
                     json.dumps(dict(event="message_rejected", error=type(e).__name__))
                 )
 
+            except Exception as exc:
+                self.errors += 1
+                logging.error(
+                    "processing failed %s, withholding API acknowledgement",
+                    type(exc).__name__,
+                )
+                return
             if self.api and getattr(msg, "qos", 0):
                 if client.ack(msg.mid, msg.qos) != mqtt.MQTT_ERR_SUCCESS:
                     self.errors += 1

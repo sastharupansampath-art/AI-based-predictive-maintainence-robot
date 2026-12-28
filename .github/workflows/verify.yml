@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -43,6 +45,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -64,16 +68,20 @@ jobs:
       PM_TEST_PG: postgresql://postgres@127.0.0.1/robot_test
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: pip install -e '.[dev,postgres]'
-      - run: pytest -q tests/test_storage.py tests/test_api.py
+      - run: pytest -q tests/test_storage.py tests/test_api.py tests/test_delivery.py
   docker:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - run: |
           python3 scripts/setup.py
           export COMPOSE_FILE=compose.backend.yaml
@@ -87,6 +95,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: ros-tooling/setup-ros@v0.7
         with:
           required-ros-distributions: jazzy

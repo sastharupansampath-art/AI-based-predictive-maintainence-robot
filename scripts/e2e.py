@@ -46,6 +46,15 @@ def run(scenario):
             break
     r = api("reports/" + i)
     status = r["inspection"]["status"]
+    # The broker callback is drained independently of the terminal result.
+    for _ in range(20):
+        command = next(c for c in r["delivery"] if c["action"] == "inspection")
+        if command["broker_at"]:
+            break
+        time.sleep(0.1)
+        r = api("reports/" + i)
+    assert command["broker_code"] == 0 and command["local_at"] and command["broker_at"]
+    assert command["received"] and command["started"] and command["terminal"] == status
     data = r["readings"]
     print(scenario, status, len(data), flush=True)
     assert status == {"offline": "timeout", "obstacle": "blocked"}.get(

@@ -35,6 +35,8 @@ if __name__ == "__main__":
     args = p.parse_args()
     if bool(args.csv) != (args.source != "synthetic"):
         p.error("CSV required only for real data")
+    if args.source == "labelled" and "provenance" not in pd.read_csv(args.csv, nrows=0):
+        p.error("labelled artifact requires explicit collected provenance")
     model, meta = train(
         args.version, ingest(args.csv, args.source) if args.csv else None, args.source
     )

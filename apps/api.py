@@ -118,7 +118,11 @@ def create_app(service=None):
         return dict(
             inspection=rows[0],
             delivery=[
-                {k: v for k, v in r.items() if k != "payload"} for r in db.commands(i)
+                dict(
+                    {k: v for k, v in r.items() if k != "payload"},
+                    created=json.loads(r["payload"])["event_time_utc"],
+                )
+                for r in db.commands(i)
             ],
             alerts=db.rows("alerts", i, 1000),
             readings=db.rows("telemetry", i, 1000),

@@ -194,3 +194,43 @@ def test_ack_timeout_and_stop(tmp_path, rig):
     with pytest.raises(ValueError):
         s.receive("telemetry", packet(i, 0, [1, 2, 30, 1, 7, 1]))
     assert s.db.rows("inspections", i)[0]["status"] == "stopped"
+
+
+def test_rejected_or_late_ack(tmp_path, rig):
+    from pm_robot import now
+    from pm_robot.adapters.sql import Store
+    from pm_robot.application.service import Service
+
+    s = Service(Store(tmp_path / "db"))
+    s.bus = rig.bus
+    s.receive("state", dict(mode="simulation", status="idle", time=now()))
+    i = s.request("normal")[0]["inspection_id"]
+    rejection = dict(
+        time=now(),
+        action="inspection",
+        inspection_id=i,
+        phase="rejected",
+        reason="latched",
+    )
+    s.receive("results/inspection", rejection)
+    assert s.db.commands(i)[0]["reason"] == "latched"
+    s.receive("results/inspection", dict(rejection, phase="started"))
+    assert s.active is None and s.db.rows("inspections", i)[0]["status"] == "failed"
+
+
+def test_bounded_attempts(tmp_path, rig):
+    from pm_robot import now
+    from pm_robot.adapters.sql import Store
+    from pm_robot.application.service import Service
+
+    s = Service(Store(tmp_path / "db"))
+    s.bus = rig.bus
+    s.receive("state", dict(mode="simulation", status="idle", time=now()))
+    i = s.request("normal")[0]["inspection_id"]
+    for _ in range(6):
+        s.db.mark(i, "inspection", attempted="2000-01-01T00:00:00Z")
+        s.dispatch()
+    assert len(rig.messages) == 3 and s.retries == 2
+    rig.disconnected()
+    rig.run("i", "normal")
+    assert rig.messages[-1][1]["status"] == "disconnected"

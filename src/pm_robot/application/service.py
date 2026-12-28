@@ -174,7 +174,8 @@ class Service:
                 self.deadline = time.monotonic() + 4
                 return a
             elif (
-                self.active
+                topic == "results/inspection"
+                and self.active
                 and d.get("inspection_id") == self.active
                 and d.get("status")
                 in (
@@ -204,7 +205,7 @@ class Service:
         if not row:
             raise ValueError("unknown command")
         phase = d["phase"]
-        if row["terminal"]:
+        if row["terminal"] or (row["started"] and phase == "rejected"):
             self.duplicates += 1
             return
         stamp = now()
@@ -259,6 +260,8 @@ class Service:
                 continue
             self.db.mark(i, action, attempts=n + 1, attempted=now())
             self.retries += int(n > 0)
+            if self.age(cmd["event_time_utc"]) >= 5:
+                continue
             if self.bus.send("commands/" + action, cmd):
                 self.db.mark(i, action, local_at=now())
 

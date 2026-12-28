@@ -99,7 +99,7 @@ class Store:
             except psycopg.Error as e:
                 raise sqlite3.OperationalError("database unavailable") from e
             return
-        with closing(sqlite3.connect(self.path)) as db, db:
+        with closing(sqlite3.connect(self.path, timeout=2)) as db, db:
             db.row_factory = sqlite3.Row
             db.execute("pragma foreign_keys=ON")
             yield db
