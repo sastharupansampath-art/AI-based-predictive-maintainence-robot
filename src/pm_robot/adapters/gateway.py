@@ -23,6 +23,8 @@ class Gateway:
         self.active = None
         self.seen = deque(maxlen=256)
         self.stop = threading.Event()
+        self.lost = threading.Event()
+        self.stop_reason = "stopped"
         self.emergency = threading.Event()
         if device is not None:
             self.emergency.set()
@@ -60,6 +62,7 @@ class Gateway:
             return
         if d["action"] == "stop":
             if self.active == i:
+                self.stop_reason = d.get("reason", "stopped")
                 self.stop.set()
         elif (
             not self.emergency.is_set()
@@ -70,12 +73,15 @@ class Gateway:
             self.active = i
             self.seen.append(i)
             self.stop.clear()
+            self.lost.clear()
+            self.stop_reason = "stopped"
             threading.Thread(
                 target=self.run, args=(i, d["scenario"]), daemon=True
             ).start()
 
     def run(self, i, fault):
         result = "failed"
+        internal_fault = False
         try:
             self.status = "moving"
             rover = Rover()
@@ -100,7 +106,7 @@ class Gateway:
                 return
             self.status = "sampling"
             if fault == "offline":
-                self.stop.wait(18)
+                result = self.stop_reason if self.stop.wait(12) else "timeout"
                 return
             start = time.monotonic()
             for n in range(CFG["samples"]):
@@ -112,6 +118,8 @@ class Gateway:
                     if self.device
                     else sample(i, n, fault, rng, distance)
                 )
+                if self.stop.is_set() or not self.bus.client.is_connected():
+                    return
                 if (
                     p["measurements"].get("obstacle_distance", {}).get("value", 0)
                     is None
@@ -120,15 +128,29 @@ class Gateway:
                     result = "blocked"
                     return
                 if not self.bus.send("telemetry", p):
+                    result = "disconnected"
                     return
             result = "completed"
         except Exception as exc:
+            result = (
+                "timeout"
+                if isinstance(exc, TimeoutError)
+                else "disconnected"
+                if isinstance(exc, ConnectionError)
+                else "failed"
+            )
+            internal_fault = not self.stop.is_set()
             if self.device is not None:
                 self.latch(True)
             logging.error("inspection failed %s", type(exc).__name__)
         finally:
-            self.status = "idle"
-            self.active = None
+            with self.interlock:
+                if self.lost.is_set() or not self.bus.client.is_connected():
+                    result = "disconnected"
+                elif self.stop.is_set() and not internal_fault:
+                    result = self.stop_reason
+                self.status = "idle"
+                self.active = None
             self.bus.send("results/inspection", dict(inspection_id=i, status=result))
             self.bus.state(self.reported)
 
@@ -144,6 +166,7 @@ class Gateway:
         try:
             while not ending.wait(0.5):
                 if not self.bus.client.is_connected():
+                    self.lost.set()
                     self.stop.set()
                     if self.device is not None:
                         self.emergency.set()

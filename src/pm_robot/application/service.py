@@ -67,6 +67,8 @@ class Service:
                 scenario=scenario,
                 action=action,
             )
+            if action == "stop":
+                cmd["reason"] = reason
             if not command.is_valid(cmd) or (
                 MODE == "hardware" and scenario != "normal"
             ):
@@ -128,7 +130,16 @@ class Service:
             elif (
                 self.active
                 and d.get("inspection_id") == self.active
-                and d.get("status") in ("completed", "blocked", "failed", "stopped")
+                and d.get("status")
+                in (
+                    "completed",
+                    "blocked",
+                    "failed",
+                    "stopped",
+                    "timeout",
+                    "disconnected",
+                    "interrupted",
+                )
             ):
                 status = d["status"]
                 if (
