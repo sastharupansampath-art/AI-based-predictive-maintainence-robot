@@ -30,6 +30,9 @@ jobs:
       - name: Run through local Mosquitto
         run: |
           python scripts/setup.py
+          sudo apt-get update -qq
+          sudo apt-get install -y nginx
+          python scripts/tls_check.py
           python scripts/check_redelivery.py
           python scripts/demo.py &
           supervisor=$!
