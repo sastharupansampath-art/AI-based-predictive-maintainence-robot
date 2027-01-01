@@ -91,6 +91,16 @@ jobs:
           cache: pip
           cache-dependency-path: deploy/constraints.txt
       - run: pip install -c deploy/constraints.txt -e '.[dev,postgres]'
+      - name: PostgreSQL clean-room recovery
+        run: |
+          python scripts/setup.py
+          export PATH="$(pg_config --bindir):$PATH"
+          python scripts/pg_recovery.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: postgres-recovery
+          path: recovery-report.json
       - run: pytest -q tests/test_storage.py tests/test_api.py tests/test_delivery.py tests/test_journal.py
       - name: Record check outcome
         if: always()

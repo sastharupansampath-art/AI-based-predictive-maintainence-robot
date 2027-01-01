@@ -25,6 +25,7 @@ class Service:
         self.serial = "unknown"
         self.pi = False
         self.lock = threading.RLock()
+        self.shutdown = threading.Event()
         self.active = None
         for row in db.rows("inspections", limit=1):
             if row["status"] == "running":
@@ -323,8 +324,7 @@ class Service:
                 self.db.mark(i, action, local_at=now())
 
     def watchdog(self):
-        while True:
-            time.sleep(0.25)
+        while not self.shutdown.wait(0.25):
             try:
                 with self.lock:
                     if self.active and self.health()["robot"] == "offline":

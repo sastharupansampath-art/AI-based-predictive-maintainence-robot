@@ -1,8 +1,12 @@
 """Single gateway owner. Never resume work on startup."""
 
 import json
+import logging
+import os
+import shutil
 import sqlite3
 from contextlib import closing, contextmanager
+from pathlib import Path
 from uuid import uuid4
 
 from pm_robot import now
@@ -31,6 +35,12 @@ class Journal:
                 id text, action text, phase text, event text, primary key(id,action,phase))""")
             db.execute(
                 "create index if not exists replay_due on lifecycle(last_sent) where confirmed=0 and token is not null"
+            )
+            db.execute(
+                "create table if not exists confirmed_at(token text primary key,stamp integer)"
+            )
+            db.execute(
+                "insert or ignore into confirmed_at select token,unixepoch() from lifecycle where confirmed=1"
             )
             for i, action in db.execute(
                 "select id,action from lifecycle where token is null"
@@ -132,6 +142,48 @@ class Journal:
                 ),
             ).rowcount:
                 raise ValueError("unknown confirmation")
+
+            db.execute(
+                "insert or ignore into confirmed_at values(?,unixepoch())",
+                (d["result_id"],),
+            )
+
+    def check_space(self):
+        free = shutil.disk_usage(Path(self.path).parent).free
+        if free < int(os.getenv("PM_JOURNAL_WARN_MB", "256")) * 1024**2:
+            logging.warning("gateway journal disk low: %d bytes available", free)
+        return free
+
+    def archive(self, target, days):
+        """Offline only. Write a complete checked snapshot before reducing detail."""
+        if days < 1:
+            raise ValueError("minimum one day")
+        with self.transaction() as db:
+            if db.execute("select 1 from lifecycle where token is null").fetchone():
+                raise RuntimeError("unfinished job")
+            if Path(target).resolve() == Path(self.path).resolve():
+                raise ValueError("same file")
+            with open(target, "xb") as output:
+                os.chmod(target, 0o600)
+                output.write(db.serialize())
+                output.flush()
+                os.fsync(output.fileno())
+            with closing(
+                sqlite3.connect(Path(target).resolve().as_uri() + "?mode=ro", uri=True)
+            ) as snapshot:
+                if snapshot.execute("pragma integrity_check").fetchall() != [("ok",)]:
+                    raise RuntimeError("invalid snapshot")
+            cutoff = db.execute("select unixepoch()-?", (days * 86400,)).fetchone()[0]
+            removed = db.execute(
+                """delete from transitions where (id,action) in
+             (select l.id,l.action from lifecycle l join confirmed_at c on l.token=c.token
+              where l.confirmed=1 and c.stamp<?)""",
+                (cutoff,),
+            ).rowcount
+            refusals = db.execute(
+                "delete from refusals where unixepoch(at)<?", (cutoff,)
+            ).rowcount
+            return dict(transitions=removed, refusals=refusals)
 
     def pending(self):
         with self.transaction() as db:

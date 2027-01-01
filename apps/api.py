@@ -36,7 +36,8 @@ def create_app(service=None):
             service.db.reject,
         )
         service.bus.start()
-        threading.Thread(target=service.watchdog, daemon=True).start()
+        service.worker = threading.Thread(target=service.watchdog, daemon=True)
+        service.worker.start()
     db = service.db
 
     active = protect(app, db)
@@ -215,5 +216,7 @@ if __name__ == "__main__":
     finally:
         if service.active:
             service.request("normal", "stop", "interrupted")
+        service.shutdown.set()
+        service.worker.join(5)
         service.bus.client.disconnect()
         service.bus.client.loop_stop()
