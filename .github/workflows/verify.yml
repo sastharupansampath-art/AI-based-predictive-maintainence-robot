@@ -47,6 +47,8 @@ jobs:
           done
           python scripts/check_acl.py
           python scripts/e2e.py
+          python -m pip install -c deploy/constraints.txt playwright==1.66.1 greenlet==3.5.6
+          CHROME="$(command -v google-chrome)" python scripts/browser.py
           python scripts/recovery.py
 
       - name: Record check outcome
