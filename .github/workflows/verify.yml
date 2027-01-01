@@ -140,7 +140,7 @@ jobs:
           required-ros-distributions: jazzy
       - run: |
           sudo apt-get update
-          sudo apt-get install -y python3-venv python3-colcon-common-extensions ros-jazzy-{ros-base,ros-gz-sim,ros-gz-bridge,gz-ros2-control,diff-drive-controller,joint-state-broadcaster,xacro,robot-state-publisher}
+          sudo apt-get install -y python3-venv python3-colcon-common-extensions ros-jazzy-{navigation2,nav2-bringup,ros-base,ros-gz-sim,ros-gz-bridge,gz-ros2-control,diff-drive-controller,joint-state-broadcaster,xacro,robot-state-publisher}
           bash scripts/ci_ros.sh
 
       - name: Record check outcome

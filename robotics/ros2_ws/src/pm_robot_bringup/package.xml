@@ -13,5 +13,12 @@
 <exec_depend>pm_robot_control</exec_depend>
 <exec_depend>pm_robot_application</exec_depend>
 
+<exec_depend>nav2_map_server</exec_depend>
+<exec_depend>nav2_planner</exec_depend>
+<exec_depend>nav2_controller</exec_depend>
+<exec_depend>nav2_lifecycle_manager</exec_depend>
+<exec_depend>nav2_navfn_planner</exec_depend>
+<exec_depend>nav2_regulated_pure_pursuit_controller</exec_depend>
+<exec_depend>tf2_ros</exec_depend>
 <export><build_type>ament_cmake</build_type></export>
 </package>

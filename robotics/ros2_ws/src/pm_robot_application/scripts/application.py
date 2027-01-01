@@ -16,6 +16,7 @@ from pm_robot import MODE
 from pm_robot.adapters.gateway import Gateway
 from pm_robot.adapters.motors import GazeboDrive
 from pm_robot.adapters.simulation import sample
+from pm_robot.domain.navigation import arrived, lane_safe, route_safe, wait_action
 from pm_robot.domain.station import matches_station
 
 
@@ -37,6 +38,18 @@ class Manager(Node):
         self.target = self.declare_parameter("station_distance", 0.52).value
         if not 0 < self.approach_speed <= 0.16 or not 0.4 <= self.target <= 0.65:
             raise ValueError("outside lab envelope")
+        self.navigation = self.declare_parameter("navigation", False).value
+        self.nav_velocity = (0.0, 0.0)
+        if self.navigation:
+            from geometry_msgs.msg import Twist
+            from nav2_msgs.action import ComputePathToPose, FollowPath
+            from rclpy.action import ActionClient
+
+            self.plan = ActionClient(self, ComputePathToPose, "compute_path_to_pose")
+            self.follow = ActionClient(self, FollowPath, "follow_path")
+            self.create_subscription(
+                Twist, "/inspection/nav_velocity", self.velocity, 1
+            )
         self.gateway = Gateway(self)
         self.motor = GazeboDrive(self.publish_speed, 0.32)
         self.create_service(SetBool, "/inspection/emergency_stop", self.estop)
@@ -100,7 +113,111 @@ class Manager(Node):
             )
             self.drive.publish(cmd)
 
+    def velocity(self, msg):
+        # Nav2 never publishes directly to ros2_control. This lane forbids turning.
+        v = msg.linear.x
+        self.nav_velocity = (
+            time.monotonic(),
+            min(v, self.approach_speed) if math.isfinite(v) and v > 0 else 0.0,
+        )
+
+    def safe(self):
+        stamp = time.monotonic()
+        return lane_safe(
+            *self.xy,
+            self.distance,
+            stamp - self.scan_time,
+            stamp - self.odom_time,
+            self.gateway.stop.is_set() or self.gateway.emergency.is_set(),
+            self.gateway.bus.client.is_connected(),
+        )
+
+    def action(self, client, goal, deadline, moving=False):
+        from action_msgs.msg import GoalStatus
+
+        if not client.server_is_ready() or not self.safe():
+            return None
+        pending = client.send_goal_async(goal)
+
+        def wait(future, pause=time.sleep):
+            return wait_action(future, self.safe, time.monotonic, deadline, pause)
+
+        handle = None
+        try:
+            handle = wait(pending)
+            if not handle or not handle.accepted:
+                return None
+            result = handle.get_result_async()
+
+            def tick(dt):
+                t, v = self.nav_velocity
+                if moving and self.safe():
+                    speed = v if time.monotonic() - t < 0.2 else 0.0
+                    self.motor.drive(speed, speed)
+                time.sleep(dt)
+
+            response = wait(result, tick)
+            if response and response.status == GoalStatus.STATUS_SUCCEEDED:
+                return response.result
+            return None
+        finally:
+            if moving:
+                self.speed(0.0)
+            if handle and handle.accepted and handle.status not in (4, 5, 6):
+                handle.cancel_goal_async()
+            if handle is None:
+
+                def cancel_late(f):
+                    h = f.result()
+                    if h and h.accepted:
+                        h.cancel_goal_async()
+
+                pending.add_done_callback(cancel_late)
+
+    def navigate(self, stop, fault):
+        from nav2_msgs.action import ComputePathToPose, FollowPath
+
+        if fault == "obstacle" or not self.safe():
+            return 0.0
+        goal_x = 0.89 - self.target
+        deadline = time.monotonic() + 10
+        try:
+            if abs(self.xy[0] - goal_x) > 0.025:
+                request = ComputePathToPose.Goal()
+                request.goal.header.frame_id = "map"
+                request.goal.pose.orientation.w = 1.0
+                request.goal.pose.position.x = goal_x
+                request.planner_id = "GridBased"
+                plan = self.action(self.plan, request, deadline)
+                if not plan or not route_safe(
+                    [(p.pose.position.x, p.pose.position.y) for p in plan.path.poses],
+                    goal_x,
+                ):
+                    return 0.0
+                self.get_logger().info("Nav2 route accepted")
+                task = FollowPath.Goal()
+                task.path = plan.path
+                task.controller_id = "FollowPath"
+                self.nav_velocity = (0.0, 0.0)
+                self.motor.reset(clear=True)
+                self.motor.enable()
+                if self.action(self.follow, task, deadline, True) is None:
+                    return 0.0
+                self.get_logger().info("Nav2 FollowPath succeeded")
+            self.speed(0.0)
+            self.rest = 0
+            while self.safe() and not stop.wait(0.025):
+                if time.monotonic() > deadline:
+                    raise TimeoutError("station timeout")
+                if arrived(*self.xy, self.clearance(), self.rest, self.target):
+                    return self.clearance()
+            return 0.0
+        finally:
+            self.speed(0.0)
+
     def approach(self, stop, fault):
+        if self.navigation:
+            return self.navigate(stop, fault)
         if not matches_station(*self.xy, self.clearance()):
             return 0.0
         self.motor.reset(clear=True)
@@ -132,6 +249,11 @@ class Manager(Node):
             self.speed(0.0)
 
     def read(self, i, n, fault):
+        if self.navigation and (
+            not self.safe()
+            or not arrived(*self.xy, self.clearance(), self.rest, self.target)
+        ):
+            raise ValueError("outside station waypoint")
         if self.rest < 3 or not matches_station(*self.xy, self.clearance()):
             raise ValueError("station lock lost")
         return sample(i, n, fault, self.rng, self.clearance())
