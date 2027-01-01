@@ -2,8 +2,8 @@
 set -eo pipefail
 source /opt/ros/jazzy/setup.bash
 /usr/bin/python3 -m venv --system-site-packages .rosenv
-.rosenv/bin/pip install -e .
-.rosenv/bin/pip install --target .rosdeps paho-mqtt jsonschema pyserial numpy pyyaml
+.rosenv/bin/pip install -c deploy/constraints.txt -e .
+.rosenv/bin/pip install -c deploy/constraints.txt --target .rosdeps paho-mqtt jsonschema pyserial numpy pyyaml
 .rosenv/bin/python scripts/setup.py
 docker compose up -d
 set -a
