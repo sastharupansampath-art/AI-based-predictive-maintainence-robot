@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info: {title: Inspection API, version: '1.0'}
 servers: [{url: /api/v1}]
-security: [{bearer: []}, {basic: []}]
+security: [{bearer: []}, {basic: []}, {sessionCookie: []}]
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer}
     basic: {type: http, scheme: basic}
+    sessionCookie: {type: apiKey, in: cookie, name: pm}
   parameters:
     csrf: &csrf {in: header, name: X-PM, required: true, schema: {const: '1'}}
     id: &id {in: path, name: id, required: true, schema: {type: string}}
@@ -82,4 +83,17 @@ paths:
   /assets: {get: {responses: {'200': {description: Asset identity array}}}}
   /alerts/{id}/ack: {post: {parameters: [*csrf, *id], responses: {'200': {description: Acknowledged flag for message ID}}}}
   /reports/{id}: {get: {parameters: [*id], responses: {'200': {description: Inspection with readings and alerts plus delivery rows per action including local_at broker_at broker_code received started terminal and gateway_result (original gateway evidence when available)}}}}
-  /metrics: {get: {responses: {'200': {description: API CPU seconds, memory, SQLite bytes and MQTT counters}}}}
+  /metrics:
+    get:
+      responses:
+        '200':
+          description: API CPU seconds, memory, SQLite bytes and MQTT counters
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cpu_seconds, rss, db_bytes]
+                properties:
+                  cpu_seconds: {type: number}
+                  rss: {type: integer}
+                  db_bytes: {type: [integer, 'null'], description: Null for PostgreSQL}

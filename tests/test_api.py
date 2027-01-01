@@ -179,3 +179,17 @@ def test_concurrent_http_and_restart(client):
         and replay.json["inspection_id"] == sent[0]["inspection_id"]
     )
     assert len(sent) == 1
+
+
+def test_openapi_response_fields():
+    import yaml
+
+    from pm_robot import ROOT
+
+    spec = yaml.safe_load((ROOT / "docs/openapi.yaml").read_text())
+    assert spec["components"]["securitySchemes"]["sessionCookie"]["name"] == "pm"
+    for path in spec["paths"].values():
+        for operation in path.values():
+            for response in operation["responses"].values():
+                assert response["description"]
+                assert set(response) <= {"description", "headers", "content", "links"}
