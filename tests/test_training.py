@@ -238,6 +238,10 @@ def test_collected_candidate_independent_of_deployment(tmp_path, monkeypatch):
     assert m["coverage_adjusted_accuracy"] == m["correct"] / 40
     assert r["per_class"]["fault"]["eligible"] == 10
     assert r["per_class"]["healthy"]["eligible"] == 30
+    tn_fp, fn_tp = m["confusion"]
+    assert r["per_class"]["healthy"]["confusion"] == [fn_tp[::-1], tn_fp[::-1]]
+    assert r["per_class"]["fault"]["confusion"] == m["confusion"]
+    assert sum(x["predicted_positive"] for x in r["per_class"].values()) == 36
     assert path.read_bytes() == raw
     hardware = packet("test", 0, [0.35, 0.9, 38, 0.8, 7.4, 1])
     hardware.update(source_mode="hardware", diagnostics=diag)

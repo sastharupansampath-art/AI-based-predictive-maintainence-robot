@@ -8,14 +8,12 @@ from pathlib import Path
 
 import joblib
 import numpy as np
-import pandas as pd
 from sklearn.metrics import confusion_matrix
 from sklearn.model_selection import GroupShuffleSplit
 
 from pm_robot.domain.assessment import Engine
-from pm_robot.domain.calibration import record
 from pm_robot.domain.contracts import FIELDS, packet
-from pm_robot.domain.dataset import validated
+from pm_robot.domain.dataset import read_windows
 from pm_robot.domain.model import train
 
 
@@ -24,29 +22,6 @@ class CandidateEngine(Engine):
 
     def _model_binding(self):
         return self.metadata["source"] == "labelled" and bool(self.calibration["model"])
-
-
-def collected_inputs(frame, values, distance):
-    calibration, digest = record()
-    if calibration["status"] != "verified":
-        raise ValueError("unverified calibration")
-    expected = dict(
-        board_id=calibration["board_id"],
-        firmware=calibration["firmware"],
-        record=digest,
-        calibration="verified",
-    )
-    for k, channel in calibration["channels"].items():
-        if k not in FIELDS:
-            continue
-        expected[k + "_sensor_id"] = channel["sensor_id"]
-        measured = distance if k == "obstacle_distance" else values[k]
-        outside = ~measured.between(channel["min"], channel["max"])
-        frame.loc[outside, k + "_quality"] = "invalid"
-    for k, value in expected.items():
-        if k not in frame or not frame[k].eq(value).all():
-            raise ValueError("invalid acquisition " + k)
-    return digest
 
 
 def metrics(y, p):
@@ -72,64 +47,11 @@ def metrics(y, p):
 def evaluate(path, version):
     if not version.strip():
         raise ValueError("empty version")
-    frame = pd.read_csv(path, dtype=str)
-    if frame.empty:
-        raise ValueError("empty dataset")
-    values = validated(frame)
-    for k in ["machine_id", "run_id", "provenance", "fault_type", "load", "label"]:
-        if (
-            k not in frame
-            or frame[k].isna().any()
-            or frame[k].astype(str).str.strip().eq("").any()
-        ):
-            raise ValueError("missing " + k)
-    if (
-        not frame.label.isin(["healthy", "fault"]).all()
-        or not frame.provenance.isin(["synthetic", "collected"]).all()
-        or frame.provenance.nunique() != 1
-    ):
-        raise ValueError("labels or mixed provenance")
-    if not np.isfinite(pd.to_numeric(frame.load)).all():
-        raise ValueError("invalid load")
-    frame["load"] = pd.to_numeric(frame.load)
-    for k in ("machine_id", "run_id", "fault_type"):
-        if not frame[k].eq(frame[k].str.strip()).all():
-            raise ValueError("ambiguous identifiers")
-    if not frame.label.eq("healthy").equals(frame.fault_type.eq("none")):
-        raise ValueError("inconsistent labels")
-    if "acquisition_id" in frame:
-        acq = frame.acquisition_id.str.strip()
-        if (
-            acq.isna().any()
-            or acq.eq("").any()
-            or (frame.groupby(acq)[["machine_id", "run_id"]].nunique() > 1).any().any()
-        ):
-            raise ValueError("split acquisition")
-    collected = frame.provenance.iloc[0] == "collected"
+    raw = path.read_bytes()
+    frame, values, distance, invalid, digest = read_windows(io.BytesIO(raw))
+    collected = digest is not None
     diagnostics = ["board_id", "firmware", "record", "calibration"]
     qualities = [k + "_quality" for k in FIELDS]
-    if collected:
-        for k in diagnostics + qualities + ["obstacle_distance"]:
-            if (
-                k not in frame
-                or frame[k].isna().any()
-                or frame[k].str.strip().eq("").any()
-            ):
-                raise ValueError("missing " + k)
-    if "obstacle_distance" not in frame:
-        frame["obstacle_distance"] = 1.0
-    distance = pd.to_numeric(frame.obstacle_distance)
-    if not np.isfinite(distance).all():
-        raise ValueError("invalid distance")
-    for k in qualities:
-        if k not in frame:
-            frame[k] = "good"
-        if not frame[k].isin(["good", "invalid", "missing"]).all():
-            raise ValueError("bad quality")
-    digest = collected_inputs(frame, values, distance) if collected else None
-    invalid = (~frame[qualities].eq("good").all(axis=1) | (distance < 0)).to_numpy()
-    if values.duplicated().any():
-        raise ValueError("duplicate windows require review")
     group = "machine_id" if frame.machine_id.nunique() > 1 else "run_id"
     groups = frame[group].str.strip()
     y = frame.label.eq("fault").to_numpy()
@@ -205,6 +127,17 @@ def evaluate(path, version):
             invalid_rejection_rate=float(np.mean(~decided[bad])) if bad.any() else None,
         )
 
+    def class_summary(flag):
+        result = summary(y[b] == flag)
+        truth = y[b][decided] == flag
+        predicted = pred[decided] == flag
+        result.update(
+            metrics(truth, predicted),
+            predicted_positive=int(predicted.sum()),
+            matrix_total=len(truth),
+        )
+        return result
+
     def names(idx):
         return sorted(groups.iloc[idx].unique().tolist())
 
@@ -217,7 +150,7 @@ def evaluate(path, version):
         deployment_approved=False,
         acquisition_model=engine.calibration["model"] if collected else None,
         per_class={
-            label: summary(y[b] == flag)
+            label: class_summary(flag)
             for label, flag in (("healthy", False), ("fault", True))
         },
         model=meta,
@@ -230,7 +163,7 @@ def evaluate(path, version):
             str(load): summary(frame.load.iloc[b].to_numpy() == load)
             for load in sorted(frame.load.iloc[b].unique())
         },
-        sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+        sha256=hashlib.sha256(raw).hexdigest(),
         quality=dict(accepted=len(frame), invalid=int(invalid.sum()), duplicates=0),
         group_by=group,
         training=names(normal),

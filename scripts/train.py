@@ -1,12 +1,13 @@
 import argparse
 import hashlib
+import io
 import json
 from pathlib import Path
 
 import joblib
 import pandas as pd
 
-from pm_robot.domain.dataset import validated
+from pm_robot.domain.dataset import read_windows, validated
 from pm_robot.domain.model import train
 
 
@@ -35,11 +36,23 @@ if __name__ == "__main__":
     args = p.parse_args()
     if bool(args.csv) != (args.source != "synthetic"):
         p.error("CSV required only for real data")
-    if args.source == "labelled" and "provenance" not in pd.read_csv(args.csv, nrows=0):
-        p.error("labelled artifact requires explicit collected provenance")
-    model, meta = train(
-        args.version, ingest(args.csv, args.source) if args.csv else None, args.source
-    )
+    baseline = None
+    evidence = {}
+    if args.csv:
+        raw = Path(args.csv).read_bytes()
+        evidence["csv_sha256"] = hashlib.sha256(raw).hexdigest()
+        if args.source == "labelled":
+            frame, values, _, invalid, digest = read_windows(io.BytesIO(raw))
+            if not digest:
+                p.error("labelled artifact requires collected data")
+            baseline = values[frame.label.eq("healthy") & ~invalid].to_numpy(
+                dtype=float
+            )
+            evidence.update(calibration_sha256=digest, provenance="collected")
+        else:
+            baseline = ingest(io.BytesIO(raw), args.source)
+    model, meta = train(args.version, baseline, args.source)
+    meta.update(evidence)
     with args.output.open("xb") as f:
         joblib.dump((model, meta), f)
     meta["sha256"] = hashlib.sha256(args.output.read_bytes()).hexdigest()
