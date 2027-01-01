@@ -211,9 +211,9 @@ class Gateway:
             self.publish(event)
             self.bus.state(self.reported)
 
-    def serve(self):
+    def serve(self, ending=None):
         self.bus.start()
-        ending = threading.Event()
+        ending = ending or threading.Event()
         requested = threading.Event()
         if MODE == "hardware" and hasattr(signal, "SIGUSR1"):
             signal.signal(signal.SIGUSR1, lambda *_: requested.set())

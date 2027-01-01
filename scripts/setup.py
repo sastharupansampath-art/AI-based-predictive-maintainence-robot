@@ -12,7 +12,12 @@ def hashed(password):
 
 
 os.umask(0o077)
-with open(".env", "x") as env, open("config/mqtt/users.passwd", "x") as broker:
+if Path("config/mqtt/users.passwd").exists():
+    raise FileExistsError("Broker file exists, restore the matching environment first")
+with (
+    open(".env", "x", newline="\n") as env,
+    open("config/mqtt/users.passwd", "x", newline="\n") as broker,
+):
     for name in ["operator", "viewer", "api", "gateway"]:
         key = secrets.token_urlsafe(32)
         print(f"PM_{name.upper()}={key}", file=env)
