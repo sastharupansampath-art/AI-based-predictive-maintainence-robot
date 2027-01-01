@@ -46,3 +46,7 @@ The implementation at 15dcecb adds durable dispatch, restart protection, explici
 ## H14 follow-up
 
 PR 3 adds recoverable gateway lifecycle events and API confirmations, gateway manual QoS 1 acknowledgements and separate offline candidate eligibility. Local verification is recorded in TEST_REPORT.md. Preserve both databases and upgrade both clients together. Journal retention requires disk monitoring. Pi power-loss behavior, stationary hardware acquisition, independent cutoff and field accuracy are unverified.
+
+## Software release review · PR 5
+
+Supersedes earlier platform assumptions. Release integration is through main after review. The branch adds native Windows smoke, isolated TLS and PostgreSQL recovery, offline journal retention, optional surveyed Nav2 simulation and corrected candidate metrics. Use TEST_REPORT.md for revision-specific observations and RELEASE_CHECKLIST.md for pending gates. Physical traction stays disabled.

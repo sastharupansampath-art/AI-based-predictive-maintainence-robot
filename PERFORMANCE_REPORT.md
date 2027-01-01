@@ -54,3 +54,7 @@ The earlier two-hour soak (652 inspections, 65,200 readings) is retained as the 
 ## H14 evaluation scope
 
 Earlier benchmark numbers describe generated scenarios only. They do not measure field accuracy or predict remaining life. H14 tests check reproducibility, threshold and forest interaction, abstentions and invalid quality on deterministic fixtures. See [method](docs/TRAINING.md#h14-report-interpretation). No labelled machine study or repeat two-hour soak was performed for H14. Delivery latency in health is the latest API-observed persistence-to-receipt interval in milliseconds, with no percentile or service-level guarantee.
+
+## Release interpretation
+
+Earlier numbers describe synthetic fixtures and their original revision. Recompute class precision with the corrected all-decisions denominator before comparing candidates. No measured field accuracy, site throughput, Pi timing or hardware endurance is established here.

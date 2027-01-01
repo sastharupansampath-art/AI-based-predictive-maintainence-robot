@@ -43,3 +43,10 @@
 - [x] Test interruptions, late messages, restart fences, delivery stages and expiry.
 - [x] Verify grouped Engine evaluation and hardware eligibility with fixtures.
 - [ ] Validate on isolated target hardware, measure recovery and collect independently labelled runs.
+
+## Release review
+
+- [x] Add six CI jobs, Windows installer, TLS drill, PostgreSQL restore, safe offline archival and model evidence checks.
+- [x] Implement bounded simulation navigation and a repeatable Gazebo gate.
+- [ ] Verify final PR head, review and merge to main, then reconcile development by PR.
+- [ ] Validate site deployment and hardware independently before any physical operation.

@@ -4,25 +4,24 @@
 
 A single-robot research prototype for synthetic motor inspections. The default demo uses a kinematic rover, simulated sensors, a real Mosquitto broker, Flask, SQLite, scikit-learn and a live dashboard. [Gazebo](docs/ROS.md) adds simulated wheel physics, range sensing and odometry. The [hardware gateway](docs/HARDWARE.md) is stationary and requires bench verification.
 
+Use `main` for integrated releases. To reproduce this review before merge, fetch origin and switch to `codex/software-release-readiness` from a clean clone. Check the [release gates](RELEASE_CHECKLIST.md) against the exact revision. The optional [Nav2 lane](docs/ROS.md) uses known-start simulated odometry and stops for obstacles. It cannot explore unknown rooms.
+
 ### Quick start on Windows 11
 
 Install Git, Python 3.12 and Docker Desktop with Linux containers. Start Docker Desktop. From PowerShell in the project directory run the following.
 
 ~~~powershell
-git switch development
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\deploy\install.ps1
 .\.venv\Scripts\python.exe scripts\demo.py
 ~~~
 
 ### Quick start on Linux
 
-Use Python 3.12, Git and Docker with the Compose plugin. From the development checkout run the following.
+Use Python 3.12, Git and Docker with the Compose plugin. From the selected checkout run the following.
 
 ~~~bash
-python3.12 -m venv .venv
+sh deploy/install.sh
 source .venv/bin/activate
-python -m pip install -e '.[dev]'
 python scripts/demo.py
 ~~~
 

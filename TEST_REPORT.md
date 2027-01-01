@@ -85,3 +85,9 @@ Starting point 54bcb9b. The PostgreSQL-enabled pytest run passed 75 tests in 12.
 - pytest -q tests/test_journal.py tests/test_training.py passed 24 tests. Generated collected-format inputs scored a v2 candidate against an unchanged v1 calibration fixture. Of 40 eligible held-out rows, 36 received decisions and four abstained. Full abstention initially triggered an empty confusion-matrix exception. Regression now checks null conditional accuracy and zero adjusted accuracy. No measured motor dataset was used.
 
 Use the hosted run matching the PR head for Docker readiness, ROS and final integration evidence. Physical hardware validation remains outstanding.
+
+## Software release review evidence
+
+[Run 53174244654](https://github.com/sastharupansampath-art/AI-based-predictive-maintainence-robot/actions/runs/53174244654) on f74425b7eb067bf9b7aec1b29b650fef42deda66 passed six jobs. Linux 80 passed and 4 skipped, Windows 79 passed and 5 skipped plus native restart, PostgreSQL 46 passed and restore compared 100 readings, one alert and delivery evidence. Docker readiness, temporary TLS, broker recovery and firmware compile with four serial tests passed. Seven Jazzy packages built. Gazebo recorded Nav2 route acceptance, latch interruption, blocked inspection with zero readings, FollowPath success and two 100-window inspections.
+
+On da9ead35001780b29caa0d55164169556155c97d local Linux with disposable PostgreSQL passed 85 tests, Ruff and pip check. ESP32 compiled. Clean archive acceptance passed all eight scenarios, ACL, redelivery, Chromium start/stop, report, alert acknowledgement, six views and broker restart. A 404 and rejected-message warnings occurred during the browser run without a failed assertion. These are revision-specific software results. Require a fresh run on every later SHA. No physical checks performed.

@@ -34,3 +34,7 @@ Run pytest -q tests/test_delivery.py tests/test_training.py with PM_TEST_PG poin
 With Docker and a generated local demo environment, run python scripts/check_redelivery.py. It uses a disposable loopback broker on a random port. The storage error and failed PUBACK logs are intentional. Expect two DUP deliveries for one start, one fixture execution and two additional latch rejections. This check also runs in scripts/acceptance.sh. Use pytest -q tests/test_journal.py tests/test_training.py with a disposable PostgreSQL database. Verify a restart never restarts work, mismatched confirmations are refused and the original calibration bytes survive evaluation.
 
 Keep traction disconnected. Separately verify Pi storage during power loss, serial recovery, calibration, hardware cutoff and the actual driver under the bench procedure. Neither broker fixtures nor firmware compilation provide physical evidence.
+
+## Release gates
+
+Follow [the release checklist](../RELEASE_CHECKLIST.md). On a fresh isolated Ubuntu Jazzy runner with dependencies from ROS.md run `bash scripts/ci_ros.sh`. Discard the runner afterwards. Require active map, planner and controller, simulated movement interrupted by the latch, station retry, obstacle blocked with zero readings and 100 windows each for normal and overheating. Check launch output for successful Nav2 actions. Obstacle injection tests refusal, not steering around objects. Unit tests cover stale feedback, timeout, corridor limits and stopped-state gating.

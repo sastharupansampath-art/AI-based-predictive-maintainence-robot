@@ -34,3 +34,7 @@ Physical hardware NOT VERIFIED. Pi model, board wiring, battery, regulator, driv
 ## H14 residual risks
 
 The original findings are in H14_FINDINGS.md. Application receipts and SQL outbox rows expose lost starts. A persistent gateway reservation prevents repeated execution at the cost of possible missed work after a crash. Recovery depends on one gateway, protected storage and synchronized clocks. Broker loss may discard uncommitted windows. Confirm outage behavior on the target network. Grouped Engine tests verify decision handling only. Field representativeness, label quality, sensor calibration and physical stops require independent evidence.
+
+## Release review update
+
+Hosted Windows tests now cover native startup and restart. An isolated nginx and Mosquitto test covers temporary trust. PostgreSQL recovery compares restored data and exercises the application. These checks leave site trust, interactive Windows 11, off-site recovery and Pi operation open. Navigation is constrained to a known simulated lane without drift correction or autonomous detours. Hardware safety and model field validation remain separate gates.
