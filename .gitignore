@@ -16,3 +16,17 @@ log/
 datasets/
 models/
 recovery-report.json
+.env.*
+!.env.example
+*.env
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.dump
+*.csv
+*.pkl
+reports/
+archives/
+*-report.json
