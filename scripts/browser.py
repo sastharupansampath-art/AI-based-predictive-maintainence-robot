@@ -11,7 +11,13 @@ with sync_playwright() as p:
     )
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on(
+        "response",
+        lambda response: errors.append("HTTP 404") if response.status == 404 else None,
+    )
     page.goto(f"http://127.0.0.1:{int(os.getenv('PM_HTTP_PORT', '8080'))}")
+    icon = page.locator('link[rel="icon"]').get_attribute("href")
+    assert icon and page.request.get(page.url.rstrip("/") + icon).status == 200
     page.wait_for_selector("#values article")
     assert "valid" in page.locator("#provenance").inner_text()
     page.set_viewport_size({"width": 390, "height": 820})
