@@ -102,10 +102,11 @@ jobs:
           python scripts/setup.py
           export PATH="$(pg_config --bindir):$PATH"
           python scripts/pg_recovery.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, Node 24
         if: always()
         with:
           name: postgres-recovery
+          if-no-files-found: error
           path: recovery-report.json
       - run: pytest -q tests/test_storage.py tests/test_api.py tests/test_delivery.py tests/test_journal.py
       - name: Record check outcome
