@@ -246,3 +246,23 @@ def test_bounded_attempts(tmp_path, rig):
     rig.disconnected()
     rig.run("i", "normal")
     assert rig.messages[-1][1]["status"] == "disconnected"
+
+
+def test_stop_telemetry_rejected_with_reason(tmp_path, monkeypatch, caplog):
+    from pm_robot.adapters.mqtt import PREFIX, Bus
+    from pm_robot.adapters.sql import Store
+    from pm_robot.application.service import Service
+
+    monkeypatch.setenv("PM_API", "fixture")
+    service = Service(Store(tmp_path / "db"))
+    service.stopping = True
+    rejected = []
+    bus = Bus("api", ["telemetry"], service.receive, lambda *row: rejected.append(row))
+    msg = SimpleNamespace(
+        topic=PREFIX + "telemetry", qos=1, mid=1, retain=False, payload=b"{}"
+    )
+    client = SimpleNamespace(ack=lambda *_: 0)
+    bus.client.on_message(client, None, msg)
+    assert rejected == [("telemetry", "TelemetryDuringStop")]
+    assert "TelemetryDuringStop" in caplog.text
+    assert bus.errors == 1 and bus.delivered == 0

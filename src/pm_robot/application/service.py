@@ -13,6 +13,10 @@ from pm_robot.domain.contracts import command, command_digest
 from .ports import Repository
 
 
+class TelemetryDuringStop(ValueError):
+    """A sample arrived after the API accepted a stop request."""
+
+
 class Service:
     def __init__(self, db: Repository):
         self.db = db
@@ -172,7 +176,7 @@ class Service:
                 self.acknowledge(i, d)
             elif topic == "telemetry":
                 if self.stopping:
-                    raise ValueError("stopping")
+                    raise TelemetryDuringStop("stopping")
                 a = self.db.save(d, self.engine)
                 self.deadline = time.monotonic() + 4
                 return a
