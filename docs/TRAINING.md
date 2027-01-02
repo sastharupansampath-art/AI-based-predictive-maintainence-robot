@@ -46,3 +46,9 @@ For overall, true class, load and fault comparisons, eligible counts validated l
 | confusion, precision, recall, F1 and error rates | decided rows only, undefined ratios are null |
 
 Each per_class entry uses only the named true class. Per_fault includes healthy controls. Always report coverage alongside conditional accuracy.
+
+## Candidate evidence
+
+Labelled CLI training uses the evaluation CSV checks, requires collected provenance and matching calibration and excludes invalid or unhealthy baseline windows. Preserve the raw CSV digest, calibration digest and fitted baseline digest. Reserve independent machines or runs before training an artifact. The evaluator splits by machine when possible and otherwise by run. Keep acquisition IDs consistent. Operational baselines are exploratory.
+
+Per-class eligibility, coverage and abstention refer to true-class rows. Each confusion matrix uses all decided rows with that class positive, ordered TN/FP then FN/TP. Precision divides TP by predicted positives, recall by actual decided positives. Undefined ratios are null. Conditional accuracy divides correct by decided and coverage-adjusted accuracy divides correct by eligible. Generated fixtures cannot establish site accuracy, remaining life or deployment approval.

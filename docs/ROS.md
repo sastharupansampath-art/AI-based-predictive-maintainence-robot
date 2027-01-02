@@ -4,7 +4,7 @@ Use Ubuntu 24.04 with ROS 2 Jazzy ros-base installed, Python 3.12 and Docker Com
 
 ~~~bash
 sudo apt update
-sudo apt install python3-venv python3-colcon-common-extensions ros-jazzy-{ros-gz-sim,ros-gz-bridge,gz-ros2-control,diff-drive-controller,joint-state-broadcaster,xacro,robot-state-publisher}
+sudo apt install python3-venv python3-colcon-common-extensions ros-jazzy-{navigation2,nav2-bringup,ros-gz-sim,ros-gz-bridge,gz-ros2-control,diff-drive-controller,joint-state-broadcaster,xacro,robot-state-publisher}
 python3 -m venv .venv
 .venv/bin/python -m pip install -e '.[dev]'
 .venv/bin/python scripts/setup.py  # once, skip if credentials exist
@@ -64,3 +64,11 @@ On a freshly launched simulation with active controllers, source the environment
 
 The lab starts latched. After verifying the scene call ros2 service call /inspection/emergency_stop std_srvs/srv/SetBool "{data: false}" or run scripts/ros_interlock.py first on a fresh launch. In the fixed simulated lane, compare forward lidar distance plus odometry x against the station face relative to the initial laser (0.89 m). Reject lateral or range mismatch of 0.09 m or more. Require three stopped feedback frames before sampling. Parameters approach_speed and station_distance default to 0.16 m/s and 0.52 m in simulation. This geometry check cannot distinguish a lookalike object at the same position. No perception-based identity claim is made. On the stationary Pi a human must inspect the asset identifier and docking position before clearing the latch. Never infer physical station identity from range alone.
 Allow simulator startup before controller spawning. The smoke check waits up to 75 seconds for all three ROS topics. Runtime velocity timeout remains 350 ms.
+
+## Surveyed lane navigation
+
+Use `ros2 launch pm_robot_bringup lab.launch.py navigation:=true` instead of the default approach launch. The surveyed map and identity map to odom transform assume the exact fresh Gazebo spawn. Wheel odometry tracks progress without drift correction. The narrow forward scan and short straight lane cannot support reliable global relocalization. Restart from spawn after displacement.
+
+Navfn A* plans to (0.37, 0) via ComputePathToPose. Regulated Pure Pursuit executes FollowPath with obstacle and inflation layers. Only forward speed from /inspection/nav_velocity can reach the guarded drive. Off-lane plans, stale data, unexpected clearance, the software latch or a ten-second deadline stop the approach. Remove hazards, restore feedback and deliberately retry from a valid pose. No autonomous detour, reverse or spin is allowed. At the waypoint the manager rechecks clearance and three stopped frames before sampling.
+
+For separate experimental mapping, launch the default world without Nav2, install ros-jazzy-slam-toolbox and run `ros2 launch slam_toolbox online_async_launch.py use_sim_time:=true`. Check scan and odom transforms in RViz, record the guarded simulated pass and inspect coverage. Save with `ros2 run nav2_map_server map_saver_cli -f /tmp/lab-survey`. Reject sparse or misaligned output. This unverified experiment cannot replace the surveyed map without a new localization and safety review.

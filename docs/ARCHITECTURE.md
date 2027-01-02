@@ -69,3 +69,7 @@ The gateway retries up to ten due terminal events per heartbeat cycle, spacing a
 ### MQTT acknowledgements
 
 Both clients use Paho manual acknowledgements, MQTT 5 QoS 1, stable client IDs and a 30-second session expiry. The gateway commits a reservation or durable rejection before PUBACK. Invalid traffic is recorded without raw payloads. The API commits telemetry or its rejection before PUBACK. A transient storage failure withholds PUBACK. Inspect storage_errors and logs. QoS 0 commands are refused. A reconnect can redeliver unacknowledged messages while broker state and message lifetime permit. Withholding acknowledgement alone does not force an immediate retry. Live publications expire after five seconds. Broker loss can still lose in-flight data. Durable terminal replay is independent of that transport lifetime. Protect journal storage and synchronize clocks. Journal loss or multiple owners invalidate duplicate protection.
+
+## Optional simulation route
+
+In navigation mode the gateway requests a path and follows it through Nav2 actions. Only the guarded lab manager forwards bounded straight-line velocity to the simulated drive. The inspection engine consumes measurements after arrival and rest checks. See [ROS](ROS.md) for localization assumptions and failure recovery.

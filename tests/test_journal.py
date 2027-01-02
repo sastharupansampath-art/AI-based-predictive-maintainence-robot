@@ -258,3 +258,53 @@ def test_failed_rejection_and_qos_zero(gateway, monkeypatch):
     gateway.bus.client.on_message(client, None, msg)
     assert gateway.active is None and not acks
     assert query(gateway, "select count(*) from refusals") == [(1,)]
+
+
+def test_safe_archive(gateway, tmp_path, monkeypatch, caplog):
+    from pm_robot.adapters.journal import Journal
+
+    j = gateway.journal
+    for i in ["old", "recent", "pending"]:
+        _, e = j.reserve(cmd(i), "latched")
+        if i != "pending":
+            j.confirm(dict(e, outcome="rejected"))
+    query(
+        gateway,
+        "update confirmed_at set stamp=0 where token=(select token from lifecycle where id='old')",
+    )
+    j.reject("unknown", "bad")
+    query(gateway, "update refusals set at='2000-01-01'")
+    snapshot = tmp_path / "backup.db"
+    with pytest.raises(ValueError):
+        j.archive(snapshot, 0)
+    assert j.archive(snapshot, 30) == dict(transitions=1, refusals=1)
+    assert sorted(query(gateway, "select id from transitions")) == [
+        ("pending",),
+        ("recent",),
+    ]
+    with sqlite3.connect(snapshot) as db:
+        assert db.execute("select count(*) from transitions").fetchone() == (3,)
+    with pytest.raises(FileExistsError):
+        j.archive(snapshot, 30)
+    reopened = Journal(j.path)
+    with pytest.raises(ValueError, match="conflict"):
+        reopened.reserve(dict(cmd("old"), scenario="load"))
+    query(gateway, "update lifecycle set last_sent=0")
+    assert [e["inspection_id"] for e in reopened.pending()] == ["pending"]
+    monkeypatch.setenv("PM_JOURNAL_WARN_MB", "999999999")
+    j.check_space()
+    assert "disk low" in caplog.text
+
+
+def test_archive_does_not_recover_work(gateway, tmp_path):
+    from pm_robot.adapters.journal import Journal
+
+    j = gateway.journal
+    j.reserve(cmd("unfinished"))
+    target = tmp_path / "snapshot.db"
+    with pytest.raises(RuntimeError, match="unfinished"):
+        Journal(j.path, recover=False).archive(target, 30)
+    assert not target.exists()
+    assert query(
+        gateway, "select phase,token from lifecycle where id='unfinished'"
+    ) == [("received", None)]

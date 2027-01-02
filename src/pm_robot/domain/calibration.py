@@ -25,7 +25,8 @@ def record():
         for name in FIELDS:
             c = config["channels"][name]
             if (
-                not c["sensor_id"]
+                not isinstance(c.get("sensor_id"), str)
+                or not c["sensor_id"].strip()
                 or not all(
                     math.isfinite(c[k]) for k in ("gain", "offset", "min", "max")
                 )

@@ -211,9 +211,9 @@ class Gateway:
             self.publish(event)
             self.bus.state(self.reported)
 
-    def serve(self):
+    def serve(self, ending=None):
         self.bus.start()
-        ending = threading.Event()
+        ending = ending or threading.Event()
         requested = threading.Event()
         if MODE == "hardware" and hasattr(signal, "SIGUSR1"):
             signal.signal(signal.SIGUSR1, lambda *_: requested.set())
@@ -221,7 +221,11 @@ class Gateway:
         if threading.current_thread() is threading.main_thread():
             signal.signal(signal.SIGTERM, lambda *_: ending.set())
         try:
+            next_check = 0
             while not ending.wait(0.5):
+                if time.monotonic() >= next_check:
+                    self.journal.check_space()
+                    next_check = time.monotonic() + 300
                 if not self.bus.client.is_connected():
                     self.lost.set()
                     self.stop.set()

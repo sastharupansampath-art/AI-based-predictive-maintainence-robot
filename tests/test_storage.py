@@ -1,5 +1,6 @@
 import os
 import sqlite3
+from contextlib import closing
 from uuid import uuid4
 
 import numpy as np
@@ -11,7 +12,7 @@ from pm_robot.adapters.sql import BASE, Store
 
 def test_migration_and_recovery(tmp_path):
     path = tmp_path / "test"
-    with sqlite3.connect(path) as conn:
+    with closing(sqlite3.connect(path)) as conn, conn:
         conn.executescript(BASE + "PRAGMA user_version=1;")
     db = Store(path)
     db.record("viewer", "read", 200)

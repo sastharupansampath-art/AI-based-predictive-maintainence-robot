@@ -3,8 +3,8 @@
 |Area|Evidence|Remaining validation|
 |---|---|---|
 |Leases and restart|SQLite and PostgreSQL integration tests, concurrent HTTP regression|Site backup and recovery drill|
-|Monitoring|Eight simulation scenarios and browser acceptance|Windows and site TLS|
-|ROS and Gazebo|Hosted build, latch and station exercises on 08b1d73|Real station recognition and stopping distance|
+|Monitoring|Eight simulation scenarios and browser acceptance|Interactive Windows 11 and site TLS|
+|ROS and Gazebo|Hosted bounded Nav2, latch and station exercises on e0a3334|Real station recognition and stopping distance|
 |ESP32 and Pi|Firmware build, serial fixtures and pseudo-terminal integration, ARM64 wheel availability|Install on device, measure timing and validate wiring|
 |Drive and encoders|Mock and simulation tests|Driver selection, direction sensing, independent cutoff and measured odometry|
 |Calibration and AI|Software tests with fixture data|Traceable sensor calibration and labelled machine evaluation|
@@ -34,3 +34,7 @@ Physical hardware NOT VERIFIED. Pi model, board wiring, battery, regulator, driv
 ## H14 residual risks
 
 The original findings are in H14_FINDINGS.md. Application receipts and SQL outbox rows expose lost starts. A persistent gateway reservation prevents repeated execution at the cost of possible missed work after a crash. Recovery depends on one gateway, protected storage and synchronized clocks. Broker loss may discard uncommitted windows. Confirm outage behavior on the target network. Grouped Engine tests verify decision handling only. Field representativeness, label quality, sensor calibration and physical stops require independent evidence.
+
+## Release review update
+
+Hosted Windows tests now cover native startup and restart. An isolated nginx and Mosquitto test covers temporary trust. PostgreSQL recovery compares restored data and exercises the application. These checks leave site trust, interactive Windows 11, off-site recovery and Pi operation open. Navigation is constrained to a known simulated lane without drift correction or autonomous detours. Hardware safety and model field validation remain separate gates.

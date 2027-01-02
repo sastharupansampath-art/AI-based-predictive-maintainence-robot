@@ -31,7 +31,7 @@ See [Database](DATABASE.md) for schema and PostgreSQL. For SQLite use python scr
 ## Raspberry Pi and ESP32 · NOT VERIFIED
 
 1. Identify the Pi, USB power limits and OS architecture. Use supported 64-bit Linux with Python 3.12. Keep the API and model on the workstation if resources or wheels are limited.
-2. Copy the same development revision to the Pi. Create a venv, install paho-mqtt>=2, numpy, PyYAML, jsonschema and pyserial. Export PYTHONPATH="$PWD/src". Give the non-root account access to the verified /dev/serial/by-id device. Check ownership and dialout membership.
+2. Copy the same reviewed revision to the Pi. Create a venv, install paho-mqtt>=2, numpy, PyYAML, jsonschema and pyserial. Export PYTHONPATH="$PWD/src". Give the non-root account access to the verified /dev/serial/by-id device. Check ownership and dialout membership.
 3. With traction power disconnected, verify the board against firmware/esp32/platformio.ini. On the development host install PlatformIO in a venv, run pio device list, then pio run -d firmware/esp32. After hardware review only, flash with pio run -d firmware/esp32 -t upload --upload-port DEVICE where DEVICE is the verified port. Confirm reset, motor-disable and sensor behavior per HARDWARE.md.
 4. Set PM_MODE=hardware on both sides. Supply PM_SERIAL, PM_GATEWAY and broker TLS settings on the Pi. On the workstation use a separate PM_DB and API credentials. Run python apps/api.py and python apps/hardware.py on the respective hosts. Stop other gateways. Follow [Pi setup](PI.md). Verify asset identity, clearance and traction isolation, then follow the deliberate reset in [Safety](SAFETY.md) before a stationary inspection. Stop the inspection, confirm zero outputs, stop gateway then API and finally the broker. Disconnect power before wiring changes.
 
@@ -46,5 +46,10 @@ See [Database](DATABASE.md) for schema and PostgreSQL. For SQLite use python scr
 |Serial timeout|Isolate traction. Check USB permissions, restart the gateway and begin a new inspection.|
 |Gazebo no motion|Check /clock, /scan, /drive/odom and controllers. Remove the hazard before resetting the latch.|
 
-Run python scripts/tls_check.py with PM_API loaded to test the broker template on a disposable local port. It generates a temporary test certificate and checks that ordinary untrusted connections fail. It does not install a site certificate.
-CI evaluates development pushes, PR merge revisions targeting development and manual dispatch. Five jobs cover Python, temporary PostgreSQL, headless Jazzy, ESP32 and Docker. Only a successful run on the matching SHA is CI evidence.
+## Reproducing release checks
+
+On Linux install Python 3.12 with venv, Docker Compose, nginx and OpenSSL. Run `sh deploy/install.sh` then `.venv/bin/python scripts/tls_check.py` as a regular Docker user with nginx on PATH. The test generates isolated credentials, a temporary trust root and loopback listeners. It checks nginx syntax, trusted and rejected connections, bad login, ACL denial, credential leakage in captured logs, plaintext rejection on the TLS port and restart recovery. Independently check site DNS, firewall exposure, renewal and external trust before deployment.
+
+PowerShell installation requires an account permitted to run local scripts on NTFS. Use a fresh checkout without inherited PM_* overrides. The installer restricts .env to the current identity. Keep both credential files private and regenerate together offline if incomplete. Windows CI uses native Mosquitto extracted from a checksum-checked installer, a local test server and two startup cycles. Docker Desktop, Windows services, interactive Windows 11 and USB drivers need separate checks. Use `.venv\Scripts\python.exe -m serial.tools.list_ports -v` for discovery only. Use Ubuntu for Gazebo, nginx and the disposable database drill.
+
+Refresh the Python base with `docker buildx imagetools inspect python:3.12-slim`. Review the manifest digest and supported platforms, update FROM, rebuild with --pull and repeat the UID, dependency and smoke checks. Review constrained versions in deploy/constraints.txt on Linux and Windows together. Broker tags, hosted images, apt and build tools can still change. Run `python scripts/check_tracking.py` after staging. This path check cannot detect arbitrary secrets. Review diffs and keep site data outside the checkout.

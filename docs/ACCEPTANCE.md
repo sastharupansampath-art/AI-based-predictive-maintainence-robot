@@ -2,7 +2,7 @@
 
 ## Reproducible isolated demonstration
 
-In a clean development checkout on Linux install the dev extra and playwright. Set CHROME to a local Chromium executable, default /usr/bin/chromium. Start Docker. With ports 1883 and 8080 free and no other gateway attached, run bash scripts/acceptance.sh. The script creates local credentials if absent. It deliberately interrupts only the checkout's demo broker and stops the demo on exit. Do not run against real equipment.
+In a clean checkout of the exact release or PR commit on Linux install the dev extra and playwright. Set CHROME to a local Chromium executable, default /usr/bin/chromium. Start Docker. With ports 1883 and 8080 free and no other gateway attached, run bash scripts/acceptance.sh. The script creates local credentials if absent. It deliberately interrupts only the checkout's demo broker and stops the demo on exit. Do not run against real equipment.
 
 1. Verify ready, the MQTT ACL and an idle rover. Start normal. Expect simulated approach and stop, 100 unique readings and a stored report.
 2. Inspect overheat, load, vibration, missing and invalid inputs. Verify condition, reason, signal quality, model version and alerts. Obstacle must block collection. Telemetry loss must time out.
@@ -34,3 +34,9 @@ Run pytest -q tests/test_delivery.py tests/test_training.py with PM_TEST_PG poin
 With Docker and a generated local demo environment, run python scripts/check_redelivery.py. It uses a disposable loopback broker on a random port. The storage error and failed PUBACK logs are intentional. Expect two DUP deliveries for one start, one fixture execution and two additional latch rejections. This check also runs in scripts/acceptance.sh. Use pytest -q tests/test_journal.py tests/test_training.py with a disposable PostgreSQL database. Verify a restart never restarts work, mismatched confirmations are refused and the original calibration bytes survive evaluation.
 
 Keep traction disconnected. Separately verify Pi storage during power loss, serial recovery, calibration, hardware cutoff and the actual driver under the bench procedure. Neither broker fixtures nor firmware compilation provide physical evidence.
+
+## Release gates
+
+Follow [the release checklist](../RELEASE_CHECKLIST.md). On a fresh isolated Ubuntu Jazzy runner with dependencies from ROS.md run `bash scripts/ci_ros.sh`. Discard the runner afterwards. Require active map, planner and controller, simulated movement interrupted by the latch, station retry, obstacle blocked with zero readings and 100 windows each for normal and overheating. Check launch output for successful Nav2 actions. Obstacle injection tests refusal, not steering around objects. Unit tests cover stale feedback, timeout, corridor limits and stopped-state gating.
+
+During stop, samples already in flight can arrive after the API has queued cancellation. Expect a TelemetryDuringStop warning and a rejection record for each such sample. They must never extend the inspection. Investigate other rejection reasons separately. Browser acceptance requires the dashboard icon to load and fails on observed HTTP 404 responses.

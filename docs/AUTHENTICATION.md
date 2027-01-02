@@ -21,3 +21,7 @@ For rotation, stop API, gateway and broker, securely back up and move both .env 
 ## Command boundary
 
 Use a fresh Idempotency-Key per intended inspection and retain it across retries of that same request. It grants no permissions. See [lease recovery](DATABASE.md). The operator role can request a software stop. Clearing the device latch requires separate access to the ROS service or Linux process. Restrict both to trusted operators. Neither route controls an independent emergency disconnect.
+
+## Transport test
+
+Run the [isolated TLS drill](DEPLOYMENT.md#reproducing-release-checks) before provisioning. Verify external HTTP and plaintext MQTT are unreachable from client networks. Keep the backend loopback-only behind nginx, distribute the approved CA and isolate gateway and API broker identities. Test credentials are ephemeral.

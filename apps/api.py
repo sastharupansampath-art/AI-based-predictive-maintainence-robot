@@ -36,7 +36,8 @@ def create_app(service=None):
             service.db.reject,
         )
         service.bus.start()
-        threading.Thread(target=service.watchdog, daemon=True).start()
+        service.worker = threading.Thread(target=service.watchdog, daemon=True)
+        service.worker.start()
     db = service.db
 
     active = protect(app, db)
@@ -211,9 +212,16 @@ if __name__ == "__main__":
 
     signal.signal(signal.SIGTERM, shutdown)
     try:
-        serve(app, host=os.getenv("PM_BIND", "127.0.0.1"), port=8080, threads=12)
+        serve(
+            app,
+            host=os.getenv("PM_BIND", "127.0.0.1"),
+            port=int(os.getenv("PM_HTTP_PORT", "8080")),
+            threads=12,
+        )
     finally:
         if service.active:
             service.request("normal", "stop", "interrupted")
+        service.shutdown.set()
+        service.worker.join(5)
         service.bus.client.disconnect()
         service.bus.client.loop_stop()
