@@ -1,3 +1,7 @@
+# Release review
+
+The active checklist is in RELEASE_CHECKLIST.md. Earlier milestone entries record historical results, including the former five-job workflow. Current verification requires six jobs on the same head commit.
+
 # Delivery order
 - [x] Contracts, SQLite and simulation
 - [x] Assessment, Flask, MQTT and dashboard inspection

@@ -3,8 +3,8 @@
 |Area|Evidence|Remaining validation|
 |---|---|---|
 |Leases and restart|SQLite and PostgreSQL integration tests, concurrent HTTP regression|Site backup and recovery drill|
-|Monitoring|Eight simulation scenarios and browser acceptance|Windows and site TLS|
-|ROS and Gazebo|Hosted build, latch and station exercises on 08b1d73|Real station recognition and stopping distance|
+|Monitoring|Eight simulation scenarios and browser acceptance|Interactive Windows 11 and site TLS|
+|ROS and Gazebo|Hosted bounded Nav2, latch and station exercises on e0a3334|Real station recognition and stopping distance|
 |ESP32 and Pi|Firmware build, serial fixtures and pseudo-terminal integration, ARM64 wheel availability|Install on device, measure timing and validate wiring|
 |Drive and encoders|Mock and simulation tests|Driver selection, direction sensing, independent cutoff and measured odometry|
 |Calibration and AI|Software tests with fixture data|Traceable sensor calibration and labelled machine evaluation|

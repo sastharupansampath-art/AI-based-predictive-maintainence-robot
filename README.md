@@ -4,7 +4,7 @@
 
 A single-robot research prototype for synthetic motor inspections. The default demo uses a kinematic rover, simulated sensors, a real Mosquitto broker, Flask, SQLite, scikit-learn and a live dashboard. [Gazebo](docs/ROS.md) adds simulated wheel physics, range sensing and odometry. The [hardware gateway](docs/HARDWARE.md) is stationary and requires bench verification.
 
-Use `main` for integrated releases. To reproduce this review before merge, fetch origin and switch to `codex/software-release-readiness` from a clean clone. Check the [release gates](RELEASE_CHECKLIST.md) against the exact revision. The optional [Nav2 lane](docs/ROS.md) uses known-start simulated odometry and stops for obstacles. It cannot explore unknown rooms.
+Use `main` for integrated releases. To reproduce PR #5 before merge, run `git fetch origin` then `git switch --detach origin/codex/software-release-readiness` in a clean clone. Check the [release gates](RELEASE_CHECKLIST.md) against the exact revision. The optional [Nav2 lane](docs/ROS.md) uses known-start simulated odometry and stops for obstacles. It cannot explore unknown rooms.
 
 ### Quick start on Windows 11
 

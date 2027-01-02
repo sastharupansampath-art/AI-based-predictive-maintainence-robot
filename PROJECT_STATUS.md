@@ -1,3 +1,7 @@
+# Current integration status
+
+PR [#5](https://github.com/sastharupansampath-art/AI-based-predictive-maintainence-robot/pull/5) targets main. Use its latest commit checks for review. Synchronize development only after merge through a separate reviewed PR. The dated entries below are historical. Physical operation remains excluded.
+
 # December 24 audit
 GitHub main 7c29a61 contained only the title in README.md. No architecture conflicts, code or tests. Development starts on development. Target Dec 31, bench integration January, demonstration Feb 10. Pi model and electrical ratings remain unknown.
 
