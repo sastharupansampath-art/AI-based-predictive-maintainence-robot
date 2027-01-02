@@ -18,8 +18,12 @@ class CommandConflict(ValueError):
 
 
 class Journal:
-    def __init__(self, path):
+    def __init__(self, path, *, recover=True):
         self.path = path
+        if not recover:
+            if not Path(path).is_file():
+                raise FileNotFoundError(path)
+            return
         with self.transaction() as db:
             db.execute(
                 "create table if not exists seen(id text primary key, stamp integer)"

@@ -294,3 +294,17 @@ def test_safe_archive(gateway, tmp_path, monkeypatch, caplog):
     monkeypatch.setenv("PM_JOURNAL_WARN_MB", "999999999")
     j.check_space()
     assert "disk low" in caplog.text
+
+
+def test_archive_does_not_recover_work(gateway, tmp_path):
+    from pm_robot.adapters.journal import Journal
+
+    j = gateway.journal
+    j.reserve(cmd("unfinished"))
+    target = tmp_path / "snapshot.db"
+    with pytest.raises(RuntimeError, match="unfinished"):
+        Journal(j.path, recover=False).archive(target, 30)
+    assert not target.exists()
+    assert query(
+        gateway, "select phase,token from lifecycle where id='unfinished'"
+    ) == [("received", None)]
